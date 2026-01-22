@@ -1,0 +1,70 @@
+import { AppDataSource } from "../../config/database";
+import { Course } from "../../entities/Course";
+import { Exam } from "../../entities/Exam";
+import { ExamSlot } from "../../entities/ExamSlot";
+import { Room } from "../../entities/Room";
+import { ExamInput, IExamRepository } from "../interfaces/IExamRepository";
+
+export class TypeormExamRepository implements IExamRepository {
+  private repository = AppDataSource.getRepository(Exam);
+
+  async findAll(): Promise<Exam[]> {
+    return this.repository.find({
+      relations: { course: true, slot: true, room: true },
+      order: { slot: { date: "ASC", startTime: "ASC" } },
+    });
+  }
+
+  async findById(id: string): Promise<Exam | null> {
+    return this.repository.findOne({
+      where: { id },
+      relations: { course: true, slot: true, room: true },
+    });
+  }
+
+  async create(input: ExamInput): Promise<Exam> {
+    const course = await AppDataSource.getRepository(Course).findOneBy({
+      id: input.courseId,
+    });
+    const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
+      id: input.slotId,
+    });
+    const room = await AppDataSource.getRepository(Room).findOneBy({
+      id: input.roomId,
+    });
+
+    if (!course || !slot || !room) {
+      throw new Error("Gecersiz sinav bilgisi");
+    }
+
+    const entity = this.repository.create({ course, slot, room });
+    return this.repository.save(entity);
+  }
+
+  async update(id: string, input: ExamInput): Promise<Exam | null> {
+    const course = await AppDataSource.getRepository(Course).findOneBy({
+      id: input.courseId,
+    });
+    const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
+      id: input.slotId,
+    });
+    const room = await AppDataSource.getRepository(Room).findOneBy({
+      id: input.roomId,
+    });
+
+    if (!course || !slot || !room) {
+      throw new Error("Gecersiz sinav bilgisi");
+    }
+
+    const entity = await this.repository.preload({ id, course, slot, room });
+    if (!entity) {
+      return null;
+    }
+    return this.repository.save(entity);
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const result = await this.repository.delete(id);
+    return (result.affected ?? 0) > 0;
+  }
+}

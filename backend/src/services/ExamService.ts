@@ -1,0 +1,26 @@
+import { Exam } from "../entities/Exam";
+import { ExamInput, IExamRepository } from "../repositories/interfaces/IExamRepository";
+
+export class ExamService {
+  constructor(private repository: IExamRepository) {}
+
+  list(): Promise<Exam[]> {
+    return this.repository.findAll();
+  }
+
+  get(id: string): Promise<Exam | null> {
+    return this.repository.findById(id);
+  }
+
+  create(input: ExamInput): Promise<Exam> {
+    return this.repository.create(input);
+  }
+
+  update(id: string, input: ExamInput): Promise<Exam | null> {
+    return this.repository.update(id, input);
+  }
+
+  delete(id: string): Promise<boolean> {
+    return this.repository.delete(id);
+  }
+}

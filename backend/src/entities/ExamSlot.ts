@@ -1,0 +1,20 @@
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Exam } from "./Exam";
+
+@Entity({ name: "exam_slots" })
+export class ExamSlot {
+  @PrimaryGeneratedColumn("uuid")
+  id!: string;
+
+  @Column({ type: "date" })
+  date!: string;
+
+  @Column({ type: "time" })
+  startTime!: string;
+
+  @Column({ type: "time" })
+  endTime!: string;
+
+  @OneToMany(() => Exam, (exam) => exam.slot)
+  exams!: Exam[];
+}

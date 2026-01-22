@@ -1,0 +1,70 @@
+import { Request, Response } from "express";
+import { ExamService } from "../services/ExamService";
+import { asyncHandler } from "../utils/asyncHandler";
+
+export class ExamController {
+  constructor(private service: ExamService) {}
+
+  list = asyncHandler(async (_req: Request, res: Response) => {
+    const data = await this.service.list();
+    res.json(data);
+  });
+
+  get = asyncHandler(async (req: Request, res: Response) => {
+    const exam = await this.service.get(req.params.id);
+    if (!exam) {
+      res.status(404).json({ message: "Sinav bulunamadi" });
+      return;
+    }
+    res.json(exam);
+  });
+
+  create = asyncHandler(async (req: Request, res: Response) => {
+    const { courseId, slotId, roomId } = req.body as {
+      courseId?: string;
+      slotId?: string;
+      roomId?: string;
+    };
+
+    if (!courseId || !slotId || !roomId) {
+      res.status(400).json({ message: "Zorunlu alanlar eksik" });
+      return;
+    }
+
+    const created = await this.service.create({ courseId, slotId, roomId });
+    res.status(201).json(created);
+  });
+
+  update = asyncHandler(async (req: Request, res: Response) => {
+    const { courseId, slotId, roomId } = req.body as {
+      courseId?: string;
+      slotId?: string;
+      roomId?: string;
+    };
+
+    if (!courseId || !slotId || !roomId) {
+      res.status(400).json({ message: "Zorunlu alanlar eksik" });
+      return;
+    }
+
+    const updated = await this.service.update(req.params.id, {
+      courseId,
+      slotId,
+      roomId,
+    });
+    if (!updated) {
+      res.status(404).json({ message: "Sinav bulunamadi" });
+      return;
+    }
+    res.json(updated);
+  });
+
+  delete = asyncHandler(async (req: Request, res: Response) => {
+    const deleted = await this.service.delete(req.params.id);
+    if (!deleted) {
+      res.status(404).json({ message: "Sinav bulunamadi" });
+      return;
+    }
+    res.status(204).send();
+  });
+}

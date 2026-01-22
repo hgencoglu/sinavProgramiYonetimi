@@ -1,0 +1,18 @@
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Course } from "./Course";
+import { Instructor } from "./Instructor";
+
+@Entity({ name: "departments" })
+export class Department {
+  @PrimaryGeneratedColumn("uuid")
+  id!: string;
+
+  @Column({ unique: true })
+  name!: string;
+
+  @OneToMany(() => Course, (course) => course.department)
+  courses!: Course[];
+
+  @OneToMany(() => Instructor, (instructor) => instructor.department)
+  instructors!: Instructor[];
+}

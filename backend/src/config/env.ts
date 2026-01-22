@@ -1,0 +1,31 @@
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const requireEnv = (key: string): string => {
+  const value = process.env[key];
+  if (!value) {
+    throw new Error(`Eksik ortam degiskeni: ${key}`);
+  }
+  return value;
+};
+
+export const env = {
+  port: Number(process.env.PORT ?? 4000),
+  corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+  db: {
+    host: requireEnv("DB_HOST"),
+    port: Number(requireEnv("DB_PORT")),
+    user: requireEnv("DB_USER"),
+    password: requireEnv("DB_PASSWORD"),
+    name: requireEnv("DB_NAME"),
+  },
+  jwtSecret: requireEnv("JWT_SECRET"),
+  ldap: {
+    url: requireEnv("LDAP_URL"),
+    bindDn: requireEnv("LDAP_BIND_DN"),
+    bindPassword: requireEnv("LDAP_BIND_PASSWORD"),
+    searchBase: requireEnv("LDAP_SEARCH_BASE"),
+    searchFilter: requireEnv("LDAP_SEARCH_FILTER"),
+  },
+};

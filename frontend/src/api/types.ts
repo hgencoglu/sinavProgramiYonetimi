@@ -1,0 +1,46 @@
+export interface Department {
+  id: string;
+  name: string;
+}
+
+export interface Instructor {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string | null;
+  department: Department;
+}
+
+export interface Course {
+  id: string;
+  code: string;
+  name: string;
+  department: Department;
+  instructor?: Instructor | null;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  capacity: number;
+  location?: string | null;
+}
+
+export interface ExamSlot {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface Exam {
+  id: string;
+  course: Course;
+  room: Room;
+  slot: ExamSlot;
+}
+
+export interface AuthResponse {
+  token: string;
+}
