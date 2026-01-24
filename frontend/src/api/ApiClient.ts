@@ -5,6 +5,10 @@ export class ApiClient {
   ) {}
 
   async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const normalizedPath =
+      this.baseUrl.endsWith("/api") && path.startsWith("/api/")
+        ? path.replace(/^\/api\//, "/")
+        : path;
     const headers: HeadersInit = {
       "Content-Type": "application/json",
       ...(options.headers ?? {}),
@@ -14,7 +18,7 @@ export class ApiClient {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const response = await fetch(`${this.baseUrl}${normalizedPath}`, {
       ...options,
       headers,
     });

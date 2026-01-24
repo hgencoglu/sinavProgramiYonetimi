@@ -9,10 +9,10 @@ export class ExamSlot {
   @Column({ type: "date" })
   date!: string;
 
-  @Column({ type: "time" })
+  @Column({ type: "time", name: "start_time" })
   startTime!: string;
 
-  @Column({ type: "time" })
+  @Column({ type: "time", name: "end_time" })
   endTime!: string;
 
   @OneToMany(() => Exam, (exam) => exam.slot)

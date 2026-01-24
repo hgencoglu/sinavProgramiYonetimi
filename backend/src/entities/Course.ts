@@ -1,4 +1,11 @@
-import { Column, Entity, ManyToOne, OneToOne, PrimaryGeneratedColumn } from "typeorm";
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToOne,
+  PrimaryGeneratedColumn,
+} from "typeorm";
 import { Department } from "./Department";
 import { Instructor } from "./Instructor";
 import { Exam } from "./Exam";
@@ -17,11 +24,13 @@ export class Course {
   @ManyToOne(() => Department, (department) => department.courses, {
     nullable: false,
   })
+  @JoinColumn({ name: "department_id" })
   department!: Department;
 
   @ManyToOne(() => Instructor, (instructor) => instructor.courses, {
     nullable: true,
   })
+  @JoinColumn({ name: "instructor_id" })
   instructor?: Instructor | null;
 
   @OneToOne(() => Exam, (exam) => exam.course)

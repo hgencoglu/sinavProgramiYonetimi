@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -13,10 +14,10 @@ export class Instructor {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ type: "varchar", length: 100 })
+  @Column({ type: "varchar", length: 100, name: "first_name" })
   firstName!: string;
 
-  @Column({ type: "varchar", length: 100 })
+  @Column({ type: "varchar", length: 100, name: "last_name" })
   lastName!: string;
 
   @Column({ type: "varchar", length: 150, unique: true })
@@ -28,6 +29,7 @@ export class Instructor {
   @ManyToOne(() => Department, (department) => department.instructors, {
     nullable: false,
   })
+  @JoinColumn({ name: "department_id" })
   department!: Department;
 
   @OneToMany(() => Course, (course) => course.instructor)
