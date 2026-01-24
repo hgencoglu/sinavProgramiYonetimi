@@ -201,5 +201,8 @@ export class ApiService {
   }
 }
 
-const baseUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+const rawBaseUrl = import.meta.env.VITE_API_URL || "http://localhost:4000";
+const baseUrl = rawBaseUrl.startsWith("http")
+  ? rawBaseUrl
+  : `http://${rawBaseUrl}`;
 export const apiService = new ApiService(new ApiClient(baseUrl, getToken));
