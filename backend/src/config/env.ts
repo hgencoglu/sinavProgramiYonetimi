@@ -1,7 +1,18 @@
 import dotenv from "dotenv";
+import fs from "fs";
 import path from "path";
 
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+const envPaths = [
+  path.resolve(__dirname, "../../../.env"),
+  path.resolve(__dirname, "../../.env"),
+];
+
+const loaded = envPaths.find((envPath) => fs.existsSync(envPath));
+if (loaded) {
+  dotenv.config({ path: loaded });
+} else {
+  dotenv.config();
+}
 
 const requireEnv = (key: string): string => {
   const value = process.env[key];
