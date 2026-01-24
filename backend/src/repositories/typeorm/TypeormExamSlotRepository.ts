@@ -9,7 +9,9 @@ export class TypeormExamSlotRepository implements IExamSlotRepository {
   private repository = AppDataSource.getRepository(ExamSlot);
 
   async findAll(): Promise<ExamSlot[]> {
-    return this.repository.find({ order: { date: "ASC", startTime: "ASC" } });
+    return this.repository.find({
+      order: { dayOfWeek: "ASC", startTime: "ASC" },
+    });
   }
 
   async findById(id: string): Promise<ExamSlot | null> {

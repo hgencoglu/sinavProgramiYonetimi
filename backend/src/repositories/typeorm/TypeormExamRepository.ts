@@ -11,7 +11,7 @@ export class TypeormExamRepository implements IExamRepository {
   async findAll(): Promise<Exam[]> {
     return this.repository.find({
       relations: { course: true, slot: true, room: true },
-      order: { slot: { date: "ASC", startTime: "ASC" } },
+      order: { slot: { dayOfWeek: "ASC", startTime: "ASC" } },
     });
   }
 
