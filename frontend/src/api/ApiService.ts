@@ -150,7 +150,7 @@ export class ApiService {
     return this.client.request<ExamSlot[]>("/api/exam-slots");
   }
 
-  createExamSlot(input: { date: string; startTime: string; endTime: string }) {
+  createExamSlot(input: { dayOfWeek: number; startTime: string; endTime: string }) {
     return this.client.request<ExamSlot>("/api/exam-slots", {
       method: "POST",
       body: JSON.stringify(input),
@@ -159,7 +159,7 @@ export class ApiService {
 
   updateExamSlot(
     id: string,
-    input: { date: string; startTime: string; endTime: string }
+    input: { dayOfWeek: number; startTime: string; endTime: string }
   ) {
     return this.client.request<ExamSlot>(`/api/exam-slots/${id}`, {
       method: "PUT",

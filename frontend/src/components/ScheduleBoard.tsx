@@ -10,6 +10,8 @@ interface ScheduleBoardProps {
   unscheduledCourses: Course[];
   onDropCourse: (courseId: string, slotId: string, roomId: string) => void;
   onDropExam: (examId: string, slotId: string, roomId: string) => void;
+  weekDays: { value: number; label: string }[];
+  timeSlots: { startTime: string; endTime: string; slotIds: string[] }[];
 }
 
 const DroppableCell = ({
@@ -35,6 +37,8 @@ export const ScheduleBoard = ({
   unscheduledCourses,
   onDropCourse,
   onDropExam,
+  weekDays,
+  timeSlots,
 }: ScheduleBoardProps) => {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -76,28 +80,45 @@ export const ScheduleBoard = ({
 
         <div className="schedule-grid">
           <div className="grid-row">
-            <div className="grid-header empty" />
-            {rooms.map((room) => (
-              <div key={room.id} className="grid-header">
-                {room.name}
+            <div className="grid-header empty">Saat</div>
+            {weekDays.map((day) => (
+              <div key={day.value} className="grid-header">
+                {day.label}
               </div>
             ))}
           </div>
 
-          {slots.map((slot) => (
-            <div key={slot.id} className="grid-row">
+          {timeSlots.map((slot) => (
+            <div key={`${slot.startTime}-${slot.endTime}`} className="grid-row">
               <div className="grid-header slot">
-                {slot.date} {slot.startTime}-{slot.endTime}
+                {slot.startTime}-{slot.endTime}
               </div>
-              {rooms.map((room) => {
+              {weekDays.map((day) => {
+                const slotId = slots.find(
+                  (item) =>
+                    item.dayOfWeek === day.value &&
+                    item.startTime === slot.startTime &&
+                    item.endTime === slot.endTime
+                )?.id;
+
+                if (!slotId) {
+                  return (
+                    <div
+                      key={`${day.value}-${slot.startTime}`}
+                      className="cell empty"
+                    />
+                  );
+                }
+
+                const room = rooms[0];
                 const exam = exams.find(
-                  (item) => item.slot.id === slot.id && item.room.id === room.id
+                  (item) => item.slot.id === slotId && item.room.id === room?.id
                 );
 
                 return (
                   <DroppableCell
-                    key={`${slot.id}-${room.id}`}
-                    id={`cell:${slot.id}:${room.id}`}
+                    key={`${day.value}-${slotId}`}
+                    id={`cell:${slotId}:${room?.id ?? ""}`}
                   >
                     {exam ? (
                       <DraggableCard

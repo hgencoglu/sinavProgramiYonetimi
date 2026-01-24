@@ -6,8 +6,8 @@ export class ExamSlot {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ type: "date" })
-  date!: string;
+  @Column({ type: "int", name: "day_of_week" })
+  dayOfWeek!: number;
 
   @Column({ type: "time", name: "start_time" })
   startTime!: string;

@@ -20,35 +20,35 @@ export class ExamSlotController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { date, startTime, endTime } = req.body as {
-      date?: string;
+    const { dayOfWeek, startTime, endTime } = req.body as {
+      dayOfWeek?: number;
       startTime?: string;
       endTime?: string;
     };
 
-    if (!date || !startTime || !endTime) {
-      res.status(400).json({ message: "Tarih ve saatler zorunlu" });
+    if (!dayOfWeek || !startTime || !endTime) {
+      res.status(400).json({ message: "Gun ve saatler zorunlu" });
       return;
     }
 
-    const created = await this.service.create({ date, startTime, endTime });
+    const created = await this.service.create({ dayOfWeek, startTime, endTime });
     res.status(201).json(created);
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { date, startTime, endTime } = req.body as {
-      date?: string;
+    const { dayOfWeek, startTime, endTime } = req.body as {
+      dayOfWeek?: number;
       startTime?: string;
       endTime?: string;
     };
 
-    if (!date || !startTime || !endTime) {
-      res.status(400).json({ message: "Tarih ve saatler zorunlu" });
+    if (!dayOfWeek || !startTime || !endTime) {
+      res.status(400).json({ message: "Gun ve saatler zorunlu" });
       return;
     }
 
     const updated = await this.service.update(req.params.id, {
-      date,
+      dayOfWeek,
       startTime,
       endTime,
     });

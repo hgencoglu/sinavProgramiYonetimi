@@ -29,7 +29,7 @@ export interface Room {
 
 export interface ExamSlot {
   id: string;
-  date: string;
+  dayOfWeek: number;
   startTime: string;
   endTime: string;
 }

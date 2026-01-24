@@ -9,10 +9,9 @@ export const SchedulePage = () => {
   const [slots, setSlots] = useState<ExamSlot[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [selectedWeek, setSelectedWeek] = useState<string>("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
   const [slotForm, setSlotForm] = useState({
-    date: "",
+    dayOfWeek: 1,
     startTime: "",
     endTime: "",
   });
@@ -34,45 +33,7 @@ export const SchedulePage = () => {
     loadData().catch((err) => setError((err as Error).message));
   }, []);
 
-  const weekOptions = useMemo(() => {
-    const toDate = (value: string) => new Date(`${value}T00:00:00`);
-    const format = (value: Date) => value.toISOString().slice(0, 10);
-    const items = new Map<string, { label: string; slots: ExamSlot[] }>();
-
-    slots.forEach((slot) => {
-      const date = toDate(slot.date);
-      const dayIndex = (date.getDay() + 6) % 7; // Monday = 0
-      const start = new Date(date);
-      start.setDate(date.getDate() - dayIndex);
-      const end = new Date(start);
-      end.setDate(start.getDate() + 6);
-
-      const key = format(start);
-      const label = `${format(start)} - ${format(end)}`;
-      if (!items.has(key)) {
-        items.set(key, { label, slots: [] });
-      }
-      items.get(key)!.slots.push(slot);
-    });
-
-    return Array.from(items.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, value]) => ({ key, label: value.label, slots: value.slots }));
-  }, [slots]);
-
-  useEffect(() => {
-    if (!selectedWeek && weekOptions.length > 0) {
-      setSelectedWeek(weekOptions[0].key);
-    }
-  }, [selectedWeek, weekOptions]);
-
-  const filteredSlots = useMemo(() => {
-    if (!selectedWeek) {
-      return slots;
-    }
-    const entry = weekOptions.find((item) => item.key === selectedWeek);
-    return entry ? entry.slots : [];
-  }, [slots, selectedWeek, weekOptions]);
+  const filteredSlots = useMemo(() => slots, [slots]);
 
   const filteredRooms = useMemo(() => {
     if (!selectedRoomId) {
@@ -80,6 +41,39 @@ export const SchedulePage = () => {
     }
     return rooms.filter((room) => room.id === selectedRoomId);
   }, [rooms, selectedRoomId]);
+
+  useEffect(() => {
+    if (!selectedRoomId && rooms.length > 0) {
+      setSelectedRoomId(rooms[0].id);
+    }
+  }, [rooms, selectedRoomId]);
+
+  const weekDays = useMemo(
+    () => [
+      { value: 1, label: "Pazartesi" },
+      { value: 2, label: "Sali" },
+      { value: 3, label: "Carsamba" },
+      { value: 4, label: "Persembe" },
+      { value: 5, label: "Cuma" },
+      { value: 6, label: "Cumartesi" },
+      { value: 7, label: "Pazar" },
+    ],
+    []
+  );
+
+  const timeSlots = useMemo(() => {
+    const unique = new Map<string, { startTime: string; endTime: string; slotIds: string[] }>();
+    filteredSlots.forEach((slot) => {
+      const key = `${slot.startTime}-${slot.endTime}`;
+      if (!unique.has(key)) {
+        unique.set(key, { startTime: slot.startTime, endTime: slot.endTime, slotIds: [] });
+      }
+      unique.get(key)!.slotIds.push(slot.id);
+    });
+    return Array.from(unique.values()).sort((a, b) =>
+      `${a.startTime}-${a.endTime}`.localeCompare(`${b.startTime}-${b.endTime}`)
+    );
+  }, [filteredSlots]);
 
   const filteredExams = useMemo(() => {
     const slotIds = new Set(filteredSlots.map((slot) => slot.id));
@@ -99,7 +93,7 @@ export const SchedulePage = () => {
     setError(null);
     try {
       await apiService.createExamSlot(slotForm);
-      setSlotForm({ date: "", startTime: "", endTime: "" });
+      setSlotForm({ dayOfWeek: 1, startTime: "", endTime: "" });
       await loadData();
     } catch (err) {
       setError((err as Error).message);
@@ -141,20 +135,6 @@ export const SchedulePage = () => {
       <form className="card form" onSubmit={(event) => event.preventDefault()}>
         <div className="form-grid">
           <label>
-            Hafta
-            <select
-              value={selectedWeek}
-              onChange={(event) => setSelectedWeek(event.target.value)}
-            >
-              <option value="">Tüm Haftalar</option>
-              {weekOptions.map((option) => (
-                <option key={option.key} value={option.key}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
             Derslik
             <select
               value={selectedRoomId}
@@ -174,15 +154,20 @@ export const SchedulePage = () => {
       <form className="card form" onSubmit={handleSlotSubmit}>
         <div className="form-grid">
           <label>
-            Tarih
-            <input
-              type="date"
-              value={slotForm.date}
+            Gun
+            <select
+              value={slotForm.dayOfWeek}
               onChange={(event) =>
-                setSlotForm({ ...slotForm, date: event.target.value })
+                setSlotForm({ ...slotForm, dayOfWeek: Number(event.target.value) })
               }
               required
-            />
+            >
+              {weekDays.map((day) => (
+                <option key={day.value} value={day.value}>
+                  {day.label}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Başlangıç
@@ -212,6 +197,9 @@ export const SchedulePage = () => {
 
       {error && <div className="error">{error}</div>}
 
+      {filteredRooms.length === 0 ? (
+        <div className="card">Derslik seciniz.</div>
+      ) : (
       <ScheduleBoard
         rooms={filteredRooms}
         slots={filteredSlots}
@@ -219,7 +207,10 @@ export const SchedulePage = () => {
         unscheduledCourses={unscheduledCourses}
         onDropCourse={handleDropCourse}
         onDropExam={handleDropExam}
+        weekDays={weekDays}
+        timeSlots={timeSlots}
       />
+      )}
     </div>
   );
 };

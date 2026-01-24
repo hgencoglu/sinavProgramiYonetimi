@@ -1,7 +1,7 @@
 import { ExamSlot } from "../../entities/ExamSlot";
 
 export interface ExamSlotInput {
-  date: string;
+  dayOfWeek: number;
   startTime: string;
   endTime: string;
 }
