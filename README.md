@@ -12,7 +12,7 @@ Fakültemizdeki 8 bölüm için web tabanlı sınav programı yönetimi uygulama
 
 ### Backend
 
-1. `backend/env.example` dosyasını `backend/.env` olarak kopyalayın ve LDAP/DB bilgilerini girin.
+1. `backend/env.example` dosyasını proje kökündeki `.env` dosyasına kopyalayın ve LDAP/DB bilgilerini girin.
 2. Kurulum ve çalıştırma:
 
 ```
@@ -23,7 +23,7 @@ npm run dev
 
 ### Frontend
 
-1. `frontend/env.example` dosyasını `frontend/.env` olarak kopyalayın.
+1. `frontend/env.example` dosyasını proje kökündeki `.env` dosyasına kopyalayın.
 2. Kurulum ve çalıştırma:
 
 ```
