@@ -13,6 +13,7 @@ const requireEnv = (key: string): string => {
 export const env = {
   port: Number(process.env.PORT ?? 4000),
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+  authMode: process.env.AUTH_MODE ?? "ldap",
   db: {
     host: requireEnv("DB_HOST"),
     port: Number(requireEnv("DB_PORT")),
@@ -22,10 +23,10 @@ export const env = {
   },
   jwtSecret: requireEnv("JWT_SECRET"),
   ldap: {
-    url: requireEnv("LDAP_URL"),
-    bindDn: requireEnv("LDAP_BIND_DN"),
-    bindPassword: requireEnv("LDAP_BIND_PASSWORD"),
-    searchBase: requireEnv("LDAP_SEARCH_BASE"),
-    searchFilter: requireEnv("LDAP_SEARCH_FILTER"),
+    url: process.env.LDAP_URL ?? "",
+    bindDn: process.env.LDAP_BIND_DN ?? "",
+    bindPassword: process.env.LDAP_BIND_PASSWORD ?? "",
+    searchBase: process.env.LDAP_SEARCH_BASE ?? "",
+    searchFilter: process.env.LDAP_SEARCH_FILTER ?? "",
   },
 };

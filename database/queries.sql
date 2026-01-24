@@ -91,3 +91,32 @@ WHERE id = $1
 RETURNING *;
 
 DELETE FROM exams WHERE id = $1;
+
+-- Local users (admin)
+SELECT id, username, role, is_active, created_at
+FROM local_users
+ORDER BY created_at DESC;
+
+SELECT id, username, role, is_active, created_at
+FROM local_users
+WHERE id = $1;
+
+INSERT INTO local_users (username, password_hash, role)
+VALUES ($1, crypt($2, gen_salt('bf')), $3)
+RETURNING id, username, role, is_active, created_at;
+
+UPDATE local_users
+SET password_hash = crypt($2, gen_salt('bf')),
+    role = $3,
+    is_active = $4
+WHERE id = $1
+RETURNING id, username, role, is_active, created_at;
+
+DELETE FROM local_users WHERE id = $1;
+
+SELECT id, username, role, is_active, created_at
+FROM local_users
+WHERE username = $1
+  AND is_active = true
+  AND password_hash = crypt($2, password_hash)
+LIMIT 1;

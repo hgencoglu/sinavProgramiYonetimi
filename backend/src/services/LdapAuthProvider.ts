@@ -53,7 +53,7 @@ export class LdapAuthProvider implements IAuthProvider {
       try {
         await bind(userResult.dn, password);
       } catch (err) {
-        throw new Error("LDAP_AUTH_FAILED");
+        throw new Error("AUTH_FAILED");
       }
 
       const displayName =
@@ -69,7 +69,7 @@ export class LdapAuthProvider implements IAuthProvider {
       };
     } catch (err) {
       if (String((err as Error).message).includes("LDAP kullanicisi bulunamadi")) {
-        throw new Error("LDAP_AUTH_FAILED");
+        throw new Error("AUTH_FAILED");
       }
       throw err;
     } finally {

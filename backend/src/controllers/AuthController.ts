@@ -20,7 +20,7 @@ export class AuthController {
       const result = await this.service.login(username, password);
       res.json(result);
     } catch (err) {
-      if ((err as Error).message === "LDAP_AUTH_FAILED") {
+      if ((err as Error).message === "AUTH_FAILED") {
         res.status(401).json({ message: "Giris basarisiz" });
         return;
       }

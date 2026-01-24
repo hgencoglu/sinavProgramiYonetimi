@@ -39,5 +39,6 @@ SQL şeması `database/schema.sql` ve örnek sorgular `database/queries.sql` iç
 ## Özellikler
 
 - LDAP destekli login
+- LDAP kapalıysa lokal admin ile login (`AUTH_MODE=local`)
 - Ders, derslik ve hoca giriş/düzenleme ekranları
 - Sınav programı sürükle-bırak düzenleme ekranı

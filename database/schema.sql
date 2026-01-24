@@ -52,13 +52,25 @@ CREATE TABLE users (
   created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
+CREATE TABLE local_users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  username VARCHAR(150) NOT NULL UNIQUE,
+  password_hash VARCHAR(250) NOT NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'admin',
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMP NOT NULL DEFAULT now()
+);
+
 INSERT INTO departments (name)
 VALUES
   ('Bilgisayar Muhendisligi'),
   ('Elektrik Elektronik Muhendisligi'),
-  ('Makine Muhendisligi'),
   ('Endustri Muhendisligi'),
-  ('Insaat Muhendisligi'),
-  ('Yazilim Muhendisligi'),
-  ('Matematik'),
-  ('Fizik');
+  ('Yazilim Muhendisligi');
+
+INSERT INTO local_users (username, password_hash, role)
+VALUES (
+  'admin',
+  crypt('admin123', gen_salt('bf')),
+  'admin'
+);
