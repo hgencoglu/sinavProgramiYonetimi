@@ -9,6 +9,9 @@ interface ScheduleBoardProps {
   exams: Exam[];
   weekDays: { value: number; label: string }[];
   timeSlots: { startTime: string; endTime: string; slotIds: string[] }[];
+  selectedExamId?: string | null;
+  onExamSelect: (examId: string) => void;
+  onExamContextMenu: (event: React.MouseEvent<HTMLDivElement>, examId: string) => void;
 }
 
 const DroppableCell = ({
@@ -33,6 +36,9 @@ export const ScheduleBoard = ({
   exams,
   weekDays,
   timeSlots,
+  selectedExamId,
+  onExamSelect,
+  onExamContextMenu,
 }: ScheduleBoardProps) => {
   return (
     <div className="schedule-grid">
@@ -80,6 +86,9 @@ export const ScheduleBoard = ({
                     label={`${exam.course.code} - ${exam.course.name}`}
                     data={{ type: "exam", examId: exam.id }}
                     className="exam-card"
+                    isSelected={selectedExamId === exam.id}
+                    onClick={() => onExamSelect(exam.id)}
+                    onContextMenu={(event) => onExamContextMenu(event, exam.id)}
                   />
                 ) : (
                   <div className="cell-empty">Bos</div>

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { DndContext, DragEndEvent } from "@dnd-kit/core";
+import { DndContext, DragEndEvent, useDroppable } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
 import { ScheduleBoard } from "../components/ScheduleBoard";
@@ -14,6 +14,13 @@ export const SchedulePage = () => {
   const [error, setError] = useState<string | null>(null);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
+  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    examId: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [slotForm, setSlotForm] = useState({
     dayOfWeek: 1,
     startTime: "",
@@ -138,9 +145,27 @@ export const SchedulePage = () => {
     }
   };
 
+  const removeExamFromSchedule = async (examId: string) => {
+    setError(null);
+    try {
+      await apiService.deleteExam(examId);
+      await loadData();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over) {
+      return;
+    }
+
+    if (over.id === "unscheduled") {
+      const data = active.data.current as { type: string; examId?: string };
+      if (data.type === "exam" && data.examId) {
+        removeExamFromSchedule(data.examId);
+      }
       return;
     }
 
@@ -157,6 +182,49 @@ export const SchedulePage = () => {
       handleDropExam(data.examId, slotId, roomId);
     }
   };
+
+  const { setNodeRef: setUnscheduledRef, isOver: isOverUnscheduled } = useDroppable({
+    id: "unscheduled",
+  });
+
+  const handleExamContextMenu = (
+    event: React.MouseEvent<HTMLDivElement>,
+    examId: string
+  ) => {
+    event.preventDefault();
+    setSelectedExamId(examId);
+    setSelectedCourseId(null);
+    setContextMenu({ examId, x: event.clientX, y: event.clientY });
+  };
+
+  useEffect(() => {
+    const closeMenu = () => setContextMenu(null);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeMenu();
+      }
+    };
+    document.addEventListener("click", closeMenu);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("click", closeMenu);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeydown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) {
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && selectedExamId) {
+        removeExamFromSchedule(selectedExamId);
+      }
+    };
+    document.addEventListener("keydown", handleKeydown);
+    return () => document.removeEventListener("keydown", handleKeydown);
+  }, [selectedExamId]);
 
   return (
     <div className="page">
@@ -226,13 +294,21 @@ export const SchedulePage = () => {
                 ))}
               </select>
             </label>
-            <div className="card-list">
+            <div
+              className={`card-list ${isOverUnscheduled ? "drop-over" : ""}`}
+              ref={setUnscheduledRef}
+            >
               {unscheduledCourses.map((course) => (
                 <DraggableCard
                   key={course.id}
                   id={`course:${course.id}`}
                   label={`${course.code} - ${course.name}`}
                   data={{ type: "course", courseId: course.id }}
+                  isSelected={selectedCourseId === course.id}
+                  onClick={() => {
+                    setSelectedCourseId(course.id);
+                    setSelectedExamId(null);
+                  }}
                 />
               ))}
               {unscheduledCourses.length === 0 && <p>Tum dersler yerlesmis.</p>}
@@ -266,10 +342,33 @@ export const SchedulePage = () => {
                 exams={filteredExams}
                 weekDays={weekDays}
                 timeSlots={timeSlots}
+                selectedExamId={selectedExamId}
+                onExamSelect={(examId) => {
+                  setSelectedExamId(examId);
+                  setSelectedCourseId(null);
+                }}
+                onExamContextMenu={handleExamContextMenu}
               />
             )}
           </div>
         </div>
+
+        {contextMenu && (
+          <div
+            className="context-menu"
+            style={{ top: contextMenu.y, left: contextMenu.x }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                removeExamFromSchedule(contextMenu.examId);
+                setContextMenu(null);
+              }}
+            >
+              Programdan Kaldır
+            </button>
+          </div>
+        )}
       </DndContext>
     </div>
   );

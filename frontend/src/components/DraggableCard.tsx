@@ -7,9 +7,20 @@ interface DraggableCardProps {
   label: string;
   data: Record<string, unknown>;
   className?: string;
+  isSelected?: boolean;
+  onClick?: () => void;
+  onContextMenu?: (event: React.MouseEvent<HTMLDivElement>) => void;
 }
 
-export const DraggableCard = ({ id, label, data, className }: DraggableCardProps) => {
+export const DraggableCard = ({
+  id,
+  label,
+  data,
+  className,
+  isSelected,
+  onClick,
+  onContextMenu,
+}: DraggableCardProps) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id,
     data,
@@ -24,9 +35,11 @@ export const DraggableCard = ({ id, label, data, className }: DraggableCardProps
     <div
       ref={setNodeRef}
       style={style}
-      className={`card draggable ${className ?? ""}`}
+      className={`card draggable ${className ?? ""} ${isSelected ? "selected" : ""}`}
       {...listeners}
       {...attributes}
+      onClick={onClick}
+      onContextMenu={onContextMenu}
     >
       {label}
     </div>

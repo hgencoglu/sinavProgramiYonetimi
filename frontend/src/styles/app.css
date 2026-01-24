@@ -177,6 +177,38 @@ button.danger {
   user-select: none;
 }
 
+.draggable.selected {
+  background: #dcfce7;
+  outline: 2px solid #16a34a;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.15);
+}
+
+.card-list.drop-over {
+  outline: 2px dashed #1d4ed8;
+  border-radius: 8px;
+  padding: 6px;
+}
+
+.context-menu {
+  position: fixed;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  padding: 6px;
+  z-index: 999;
+}
+
+.context-menu button {
+  background: transparent;
+  color: #111827;
+  padding: 6px 10px;
+}
+
+.context-menu button:hover {
+  background: #f3f4f6;
+}
+
 .schedule-grid {
   display: grid;
   gap: 8px;
