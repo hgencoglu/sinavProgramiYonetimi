@@ -31,8 +31,18 @@ export class ExamController {
       return;
     }
 
-    const created = await this.service.create({ courseId, slotId, roomId });
-    res.status(201).json(created);
+    try {
+      const created = await this.service.create({ courseId, slotId, roomId });
+      res.status(201).json(created);
+    } catch (err) {
+      if ((err as Error).message === "INSTRUCTOR_CONFLICT") {
+        res.status(400).json({
+          message: "Ayni hoca ayni tarih ve saatte sinava atanamaz",
+        });
+        return;
+      }
+      throw err;
+    }
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
@@ -47,16 +57,26 @@ export class ExamController {
       return;
     }
 
-    const updated = await this.service.update(req.params.id, {
-      courseId,
-      slotId,
-      roomId,
-    });
-    if (!updated) {
-      res.status(404).json({ message: "Sinav bulunamadi" });
-      return;
+    try {
+      const updated = await this.service.update(req.params.id, {
+        courseId,
+        slotId,
+        roomId,
+      });
+      if (!updated) {
+        res.status(404).json({ message: "Sinav bulunamadi" });
+        return;
+      }
+      res.json(updated);
+    } catch (err) {
+      if ((err as Error).message === "INSTRUCTOR_CONFLICT") {
+        res.status(400).json({
+          message: "Ayni hoca ayni tarih ve saatte sinava atanamaz",
+        });
+        return;
+      }
+      throw err;
     }
-    res.json(updated);
   });
 
   delete = asyncHandler(async (req: Request, res: Response) => {

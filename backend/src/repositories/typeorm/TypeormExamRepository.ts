@@ -23,8 +23,9 @@ export class TypeormExamRepository implements IExamRepository {
   }
 
   async create(input: ExamInput): Promise<Exam> {
-    const course = await AppDataSource.getRepository(Course).findOneBy({
-      id: input.courseId,
+    const course = await AppDataSource.getRepository(Course).findOne({
+      where: { id: input.courseId },
+      relations: { instructor: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -37,13 +38,29 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("Gecersiz sinav bilgisi");
     }
 
+    if (course.instructor) {
+      const conflict = await this.repository
+        .createQueryBuilder("exam")
+        .innerJoin("exam.course", "course")
+        .where("exam.slot_id = :slotId", { slotId: input.slotId })
+        .andWhere("course.instructor_id = :instructorId", {
+          instructorId: course.instructor.id,
+        })
+        .getOne();
+
+      if (conflict) {
+        throw new Error("INSTRUCTOR_CONFLICT");
+      }
+    }
+
     const entity = this.repository.create({ course, slot, room });
     return this.repository.save(entity);
   }
 
   async update(id: string, input: ExamInput): Promise<Exam | null> {
-    const course = await AppDataSource.getRepository(Course).findOneBy({
-      id: input.courseId,
+    const course = await AppDataSource.getRepository(Course).findOne({
+      where: { id: input.courseId },
+      relations: { instructor: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -54,6 +71,22 @@ export class TypeormExamRepository implements IExamRepository {
 
     if (!course || !slot || !room) {
       throw new Error("Gecersiz sinav bilgisi");
+    }
+
+    if (course.instructor) {
+      const conflict = await this.repository
+        .createQueryBuilder("exam")
+        .innerJoin("exam.course", "course")
+        .where("exam.slot_id = :slotId", { slotId: input.slotId })
+        .andWhere("course.instructor_id = :instructorId", {
+          instructorId: course.instructor.id,
+        })
+        .andWhere("exam.id != :examId", { examId: id })
+        .getOne();
+
+      if (conflict) {
+        throw new Error("INSTRUCTOR_CONFLICT");
+      }
     }
 
     const entity = await this.repository.preload({ id, course, slot, room });
