@@ -161,7 +161,7 @@ export const SchedulePage = () => {
       return;
     }
 
-    if (over.id === "unscheduled") {
+    if (String(over.id) === "unscheduled-drop") {
       const data = active.data.current as { type: string; examId?: string };
       if (data.type === "exam" && data.examId) {
         removeExamFromSchedule(data.examId);
@@ -184,7 +184,7 @@ export const SchedulePage = () => {
   };
 
   const { setNodeRef: setUnscheduledRef, isOver: isOverUnscheduled } = useDroppable({
-    id: "unscheduled",
+    id: "unscheduled-drop",
   });
 
   const handleExamContextMenu = (
@@ -305,7 +305,7 @@ export const SchedulePage = () => {
                   label={`${course.code} - ${course.name}`}
                   data={{ type: "course", courseId: course.id }}
                   isSelected={selectedCourseId === course.id}
-                  onClick={() => {
+                  onPointerDown={() => {
                     setSelectedCourseId(course.id);
                     setSelectedExamId(null);
                   }}

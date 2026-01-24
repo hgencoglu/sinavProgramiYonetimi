@@ -87,7 +87,7 @@ export const ScheduleBoard = ({
                     data={{ type: "exam", examId: exam.id }}
                     className="exam-card"
                     isSelected={selectedExamId === exam.id}
-                    onClick={() => onExamSelect(exam.id)}
+                    onPointerDown={() => onExamSelect(exam.id)}
                     onContextMenu={(event) => onExamContextMenu(event, exam.id)}
                   />
                 ) : (

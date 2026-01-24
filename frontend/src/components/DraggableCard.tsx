@@ -9,6 +9,7 @@ interface DraggableCardProps {
   className?: string;
   isSelected?: boolean;
   onClick?: () => void;
+  onPointerDown?: () => void;
   onContextMenu?: (event: React.MouseEvent<HTMLDivElement>) => void;
 }
 
@@ -19,6 +20,7 @@ export const DraggableCard = ({
   className,
   isSelected,
   onClick,
+  onPointerDown,
   onContextMenu,
 }: DraggableCardProps) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -39,6 +41,7 @@ export const DraggableCard = ({
       {...listeners}
       {...attributes}
       onClick={onClick}
+      onPointerDown={onPointerDown}
       onContextMenu={onContextMenu}
     >
       {label}
