@@ -149,9 +149,27 @@ button.danger {
   gap: 24px;
 }
 
-.unscheduled .card-list {
+.schedule-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.schedule-sidebar {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.schedule-sidebar .card-list {
   display: grid;
   gap: 8px;
+}
+
+.schedule-main {
+  display: grid;
+  gap: 16px;
 }
 
 .draggable {

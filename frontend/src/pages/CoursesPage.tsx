@@ -11,6 +11,7 @@ export const CoursesPage = () => {
   const [form, setForm] = useState({
     code: "",
     name: "",
+    term: 1,
     departmentId: "",
     instructorId: "",
   });
@@ -32,7 +33,7 @@ export const CoursesPage = () => {
 
   const resetForm = () => {
     setSelectedId(null);
-    setForm({ code: "", name: "", departmentId: "", instructorId: "" });
+    setForm({ code: "", name: "", term: 1, departmentId: "", instructorId: "" });
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -43,6 +44,7 @@ export const CoursesPage = () => {
         await apiService.updateCourse(selectedId, {
           code: form.code,
           name: form.name,
+          term: form.term,
           departmentId: form.departmentId,
           instructorId: form.instructorId || null,
         });
@@ -50,6 +52,7 @@ export const CoursesPage = () => {
         await apiService.createCourse({
           code: form.code,
           name: form.name,
+          term: form.term,
           departmentId: form.departmentId,
           instructorId: form.instructorId || null,
         });
@@ -66,6 +69,7 @@ export const CoursesPage = () => {
     setForm({
       code: course.code,
       name: course.name,
+      term: course.term,
       departmentId: course.department.id,
       instructorId: course.instructor?.id ?? "",
     });
@@ -99,6 +103,22 @@ export const CoursesPage = () => {
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               required
             />
+          </label>
+          <label>
+            Dönem
+            <select
+              value={form.term}
+              onChange={(event) =>
+                setForm({ ...form, term: Number(event.target.value) })
+              }
+              required
+            >
+              {Array.from({ length: 8 }, (_, index) => index + 1).map((term) => (
+                <option key={term} value={term}>
+                  {term}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Bölüm
@@ -151,7 +171,7 @@ export const CoursesPage = () => {
                 {course.code} - {course.name}
               </strong>
               <div className="muted">
-                {course.department.name} |{" "}
+                {course.department.name} | {course.term}. dönem |{" "}
                 {course.instructor
                   ? `${course.instructor.firstName} ${course.instructor.lastName}`
                   : "Hoca yok"}

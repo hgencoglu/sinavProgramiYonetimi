@@ -25,6 +25,7 @@ CREATE TABLE courses (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   code VARCHAR(50) NOT NULL UNIQUE,
   name VARCHAR(200) NOT NULL,
+  term SMALLINT NOT NULL CHECK (term BETWEEN 1 AND 8),
   department_id UUID NOT NULL REFERENCES departments(id) ON DELETE RESTRICT,
   instructor_id UUID REFERENCES instructors(id) ON DELETE SET NULL
 );

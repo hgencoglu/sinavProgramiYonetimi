@@ -3,6 +3,7 @@ import { Course } from "../../entities/Course";
 export interface CourseInput {
   code: string;
   name: string;
+  term: number;
   departmentId: string;
   instructorId?: string | null;
 }

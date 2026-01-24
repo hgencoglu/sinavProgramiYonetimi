@@ -39,6 +39,7 @@ export class TypeormCourseRepository implements ICourseRepository {
     const entity = this.repository.create({
       code: input.code,
       name: input.name,
+      term: input.term,
       department,
       instructor,
     });
@@ -64,6 +65,7 @@ export class TypeormCourseRepository implements ICourseRepository {
       id,
       code: input.code,
       name: input.name,
+      term: input.term,
       department,
       instructor,
     });

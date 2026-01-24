@@ -20,14 +20,15 @@ export class CourseController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { code, name, departmentId, instructorId } = req.body as {
+    const { code, name, term, departmentId, instructorId } = req.body as {
       code?: string;
       name?: string;
+      term?: number;
       departmentId?: string;
       instructorId?: string | null;
     };
 
-    if (!code || !name || !departmentId) {
+    if (!code || !name || !departmentId || typeof term !== "number") {
       res.status(400).json({ message: "Zorunlu alanlar eksik" });
       return;
     }
@@ -35,6 +36,7 @@ export class CourseController {
     const created = await this.service.create({
       code,
       name,
+      term,
       departmentId,
       instructorId: instructorId ?? null,
     });
@@ -42,14 +44,15 @@ export class CourseController {
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { code, name, departmentId, instructorId } = req.body as {
+    const { code, name, term, departmentId, instructorId } = req.body as {
       code?: string;
       name?: string;
+      term?: number;
       departmentId?: string;
       instructorId?: string | null;
     };
 
-    if (!code || !name || !departmentId) {
+    if (!code || !name || !departmentId || typeof term !== "number") {
       res.status(400).json({ message: "Zorunlu alanlar eksik" });
       return;
     }
@@ -57,6 +60,7 @@ export class CourseController {
     const updated = await this.service.update(req.params.id, {
       code,
       name,
+      term,
       departmentId,
       instructorId: instructorId ?? null,
     });

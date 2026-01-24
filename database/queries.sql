@@ -41,25 +41,26 @@ ORDER BY courses.code;
 
 SELECT * FROM courses WHERE id = $1;
 
-INSERT INTO courses (code, name, department_id, instructor_id)
-VALUES ($1, $2, $3, $4)
+INSERT INTO courses (code, name, term, department_id, instructor_id)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 UPDATE courses
 SET code = $2,
     name = $3,
-    department_id = $4,
-    instructor_id = $5
+    term = $4,
+    department_id = $5,
+    instructor_id = $6
 WHERE id = $1
 RETURNING *;
 
 DELETE FROM courses WHERE id = $1;
 
 -- Exam slots
-SELECT * FROM exam_slots ORDER BY date, start_time;
+SELECT * FROM exam_slots ORDER BY day_of_week, start_time;
 SELECT * FROM exam_slots WHERE id = $1;
-INSERT INTO exam_slots (date, start_time, end_time) VALUES ($1, $2, $3) RETURNING *;
-UPDATE exam_slots SET date = $2, start_time = $3, end_time = $4 WHERE id = $1 RETURNING *;
+INSERT INTO exam_slots (day_of_week, start_time, end_time) VALUES ($1, $2, $3) RETURNING *;
+UPDATE exam_slots SET day_of_week = $2, start_time = $3, end_time = $4 WHERE id = $1 RETURNING *;
 DELETE FROM exam_slots WHERE id = $1;
 
 -- Exams (schedule)

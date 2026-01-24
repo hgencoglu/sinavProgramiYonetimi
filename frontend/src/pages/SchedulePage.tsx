@@ -1,14 +1,18 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
-import { Course, Exam, ExamSlot, Room } from "../api/types";
+import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
 import { ScheduleBoard } from "../components/ScheduleBoard";
+import { DraggableCard } from "../components/DraggableCard";
 
 export const SchedulePage = () => {
   const [courses, setCourses] = useState<Course[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [slots, setSlots] = useState<ExamSlot[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
   const [slotForm, setSlotForm] = useState({
     dayOfWeek: 1,
@@ -17,13 +21,15 @@ export const SchedulePage = () => {
   });
 
   const loadData = async () => {
-    const [courseData, roomData, slotData, examData] = await Promise.all([
+    const [courseData, departmentData, roomData, slotData, examData] = await Promise.all([
       apiService.listCourses(),
+      apiService.listDepartments(),
       apiService.listRooms(),
       apiService.listExamSlots(),
       apiService.listExams(),
     ]);
     setCourses(courseData);
+    setDepartments(departmentData);
     setRooms(roomData);
     setSlots(slotData);
     setExams(examData);
@@ -85,8 +91,12 @@ export const SchedulePage = () => {
 
   const unscheduledCourses = useMemo(() => {
     const scheduled = new Set(exams.map((exam) => exam.course.id));
-    return courses.filter((course) => !scheduled.has(course.id));
-  }, [courses, exams]);
+    const filtered = courses.filter((course) => !scheduled.has(course.id));
+    if (!selectedDepartmentId) {
+      return filtered;
+    }
+    return filtered.filter((course) => course.department.id === selectedDepartmentId);
+  }, [courses, exams, selectedDepartmentId]);
 
   const handleSlotSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -128,28 +138,29 @@ export const SchedulePage = () => {
     }
   };
 
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over) {
+      return;
+    }
+
+    const [, slotId, roomId] = String(over.id).split(":");
+    if (!slotId || !roomId) {
+      return;
+    }
+
+    const data = active.data.current as { type: string; courseId?: string; examId?: string };
+    if (data.type === "course" && data.courseId) {
+      handleDropCourse(data.courseId, slotId, roomId);
+    }
+    if (data.type === "exam" && data.examId) {
+      handleDropExam(data.examId, slotId, roomId);
+    }
+  };
+
   return (
     <div className="page">
       <h2>Sınav Programı (Sürükle - Bırak)</h2>
-
-      <form className="card form" onSubmit={(event) => event.preventDefault()}>
-        <div className="form-grid">
-          <label>
-            Derslik
-            <select
-              value={selectedRoomId}
-              onChange={(event) => setSelectedRoomId(event.target.value)}
-            >
-              <option value="">Tüm Derslikler</option>
-              {rooms.map((room) => (
-                <option key={room.id} value={room.id}>
-                  {room.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </form>
 
       <form className="card form" onSubmit={handleSlotSubmit}>
         <div className="form-grid">
@@ -197,20 +208,69 @@ export const SchedulePage = () => {
 
       {error && <div className="error">{error}</div>}
 
-      {filteredRooms.length === 0 ? (
-        <div className="card">Derslik seciniz.</div>
-      ) : (
-      <ScheduleBoard
-        rooms={filteredRooms}
-        slots={filteredSlots}
-        exams={filteredExams}
-        unscheduledCourses={unscheduledCourses}
-        onDropCourse={handleDropCourse}
-        onDropExam={handleDropExam}
-        weekDays={weekDays}
-        timeSlots={timeSlots}
-      />
-      )}
+      <DndContext onDragEnd={handleDragEnd}>
+        <div className="schedule-layout">
+          <aside className="schedule-sidebar card">
+            <h3>Atanmayan Dersler</h3>
+            <label>
+              Bölüm
+              <select
+                value={selectedDepartmentId}
+                onChange={(event) => setSelectedDepartmentId(event.target.value)}
+              >
+                <option value="">Tüm Bölümler</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="card-list">
+              {unscheduledCourses.map((course) => (
+                <DraggableCard
+                  key={course.id}
+                  id={`course:${course.id}`}
+                  label={`${course.code} - ${course.name}`}
+                  data={{ type: "course", courseId: course.id }}
+                />
+              ))}
+              {unscheduledCourses.length === 0 && <p>Tum dersler yerlesmis.</p>}
+            </div>
+          </aside>
+
+          <div className="schedule-main">
+            <div className="card form">
+              <label>
+                Derslik
+                <select
+                  value={selectedRoomId}
+                  onChange={(event) => setSelectedRoomId(event.target.value)}
+                >
+                  <option value="">Tüm Derslikler</option>
+                  {rooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {filteredRooms.length === 0 ? (
+              <div className="card">Derslik seciniz.</div>
+            ) : (
+              <ScheduleBoard
+                rooms={filteredRooms}
+                slots={filteredSlots}
+                exams={filteredExams}
+                weekDays={weekDays}
+                timeSlots={timeSlots}
+              />
+            )}
+          </div>
+        </div>
+      </DndContext>
     </div>
   );
 };

@@ -21,6 +21,9 @@ export class Course {
   @Column({ type: "varchar", length: 200 })
   name!: string;
 
+  @Column({ type: "int" })
+  term!: number;
+
   @ManyToOne(() => Department, (department) => department.courses, {
     nullable: false,
   })
