@@ -6,13 +6,13 @@ export class Room {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", length: 100, unique: true })
   name!: string;
 
-  @Column()
+  @Column({ type: "int" })
   capacity!: number;
 
-  @Column({ nullable: true })
+  @Column({ type: "varchar", length: 150, nullable: true })
   location?: string;
 
   @OneToMany(() => Exam, (exam) => exam.room)

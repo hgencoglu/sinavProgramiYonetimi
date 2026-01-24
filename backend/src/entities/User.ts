@@ -5,13 +5,13 @@ export class User {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", length: 150, unique: true })
   ldapUid!: string;
 
-  @Column()
+  @Column({ type: "varchar", length: 200 })
   displayName!: string;
 
-  @Column({ nullable: true })
+  @Column({ type: "varchar", length: 200, nullable: true })
   email?: string;
 
   @CreateDateColumn({ name: "created_at" })

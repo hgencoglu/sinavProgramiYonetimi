@@ -5,16 +5,16 @@ export class LocalUser {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", length: 150, unique: true })
   username!: string;
 
-  @Column({ name: "password_hash" })
+  @Column({ type: "varchar", length: 250, name: "password_hash" })
   passwordHash!: string;
 
-  @Column({ default: "admin" })
+  @Column({ type: "varchar", length: 50, default: "admin" })
   role!: string;
 
-  @Column({ name: "is_active", default: true })
+  @Column({ type: "boolean", name: "is_active", default: true })
   isActive!: boolean;
 
   @CreateDateColumn({ name: "created_at" })

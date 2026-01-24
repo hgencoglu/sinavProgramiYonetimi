@@ -8,10 +8,10 @@ export class Course {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", length: 50, unique: true })
   code!: string;
 
-  @Column()
+  @Column({ type: "varchar", length: 200 })
   name!: string;
 
   @ManyToOne(() => Department, (department) => department.courses, {

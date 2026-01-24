@@ -13,16 +13,16 @@ export class Instructor {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column()
+  @Column({ type: "varchar", length: 100 })
   firstName!: string;
 
-  @Column()
+  @Column({ type: "varchar", length: 100 })
   lastName!: string;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", length: 150, unique: true })
   email!: string;
 
-  @Column({ nullable: true })
+  @Column({ type: "varchar", length: 50, nullable: true })
   phone?: string;
 
   @ManyToOne(() => Department, (department) => department.instructors, {

@@ -7,7 +7,7 @@ export class Department {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", length: 150, unique: true })
   name!: string;
 
   @OneToMany(() => Course, (course) => course.department)
