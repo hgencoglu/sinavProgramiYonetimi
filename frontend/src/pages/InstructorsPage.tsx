@@ -7,6 +7,9 @@ export const InstructorsPage = () => {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [csvText, setCsvText] = useState("");
+  const [csvLoading, setCsvLoading] = useState(false);
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -79,6 +82,83 @@ export const InstructorsPage = () => {
     }
     await apiService.deleteInstructor(id);
     await loadData();
+  };
+
+  const parseCsvLines = (text: string) => {
+    const lines = text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) {
+      return [];
+    }
+
+    const header = lines[0].toLowerCase();
+    const startIndex = header.includes("firstname") || header.includes("first_name") ? 1 : 0;
+
+    return lines.slice(startIndex).map((line) =>
+      line
+        .split(/[;,]/)
+        .map((value) => value.trim())
+        .filter(Boolean)
+    );
+  };
+
+  const handleCsvImport = async () => {
+    setCsvError(null);
+    if (!csvText.trim()) {
+      setCsvError("CSV içerigi bos olamaz");
+      return;
+    }
+
+    const rows = parseCsvLines(csvText);
+    if (rows.length === 0) {
+      setCsvError("CSV satirlari bulunamadi");
+      return;
+    }
+
+    setCsvLoading(true);
+    try {
+      for (const row of rows) {
+        const [firstName, lastName, email, phone, departmentName] = row;
+        if (!firstName || !lastName || !email || !departmentName) {
+          throw new Error("CSV alanlari eksik");
+        }
+
+        const department = departments.find(
+          (item) => item.name.toLowerCase() === departmentName.toLowerCase()
+        );
+
+        if (!department) {
+          throw new Error(`Bolum bulunamadi: ${departmentName}`);
+        }
+
+        await apiService.createInstructor({
+          firstName,
+          lastName,
+          email,
+          phone: phone || null,
+          departmentId: department.id,
+        });
+      }
+
+      await loadData();
+      setCsvText("");
+    } catch (err) {
+      setCsvError((err as Error).message);
+    } finally {
+      setCsvLoading(false);
+    }
+  };
+
+  const handleCsvFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    const text = await file.text();
+    setCsvText(text);
   };
 
   return (
@@ -173,6 +253,25 @@ export const InstructorsPage = () => {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="card form">
+        <h3>CSV ile Toplu Hoca Ekleme</h3>
+        <p className="muted">
+          Ornek baslik: firstName,lastName,email,phone,departmentName (Telefon opsiyonel)
+        </p>
+        <input type="file" accept=".csv,text/csv" onChange={handleCsvFile} />
+        <textarea
+          className="csv-input"
+          rows={8}
+          placeholder="CSV icerigini buraya yapistirabilirsiniz"
+          value={csvText}
+          onChange={(event) => setCsvText(event.target.value)}
+        />
+        {csvError && <div className="error">{csvError}</div>}
+        <button type="button" onClick={handleCsvImport} disabled={csvLoading}>
+          {csvLoading ? "Yukleniyor..." : "CSV Icerigini Iceri Al"}
+        </button>
       </div>
     </div>
   );
