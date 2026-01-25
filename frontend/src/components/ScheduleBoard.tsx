@@ -88,6 +88,7 @@ export const ScheduleBoard = ({
                     className="exam-card"
                     isSelected={selectedExamId === exam.id}
                     onPointerDown={() => onExamSelect(exam.id)}
+                    onClick={() => onExamSelect(exam.id)}
                     onContextMenu={(event) => onExamContextMenu(event, exam.id)}
                   />
                 ) : (

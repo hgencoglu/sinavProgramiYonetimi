@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DndContext, DragEndEvent, useDroppable } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
@@ -21,11 +21,6 @@ export const SchedulePage = () => {
     x: number;
     y: number;
   } | null>(null);
-  const [slotForm, setSlotForm] = useState({
-    dayOfWeek: 1,
-    startTime: "",
-    endTime: "",
-  });
 
   const loadData = async () => {
     const [courseData, departmentData, roomData, slotData, examData] = await Promise.all([
@@ -105,17 +100,6 @@ export const SchedulePage = () => {
     return filtered.filter((course) => course.department.id === selectedDepartmentId);
   }, [courses, exams, selectedDepartmentId]);
 
-  const handleSlotSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    try {
-      await apiService.createExamSlot(slotForm);
-      setSlotForm({ dayOfWeek: 1, startTime: "", endTime: "" });
-      await loadData();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
 
   const handleDropCourse = async (courseId: string, slotId: string, roomId: string) => {
     setError(null);
@@ -230,49 +214,6 @@ export const SchedulePage = () => {
     <div className="page">
       <h2>Sınav Programı (Sürükle - Bırak)</h2>
 
-      <form className="card form" onSubmit={handleSlotSubmit}>
-        <div className="form-grid">
-          <label>
-            Gun
-            <select
-              value={slotForm.dayOfWeek}
-              onChange={(event) =>
-                setSlotForm({ ...slotForm, dayOfWeek: Number(event.target.value) })
-              }
-              required
-            >
-              {weekDays.map((day) => (
-                <option key={day.value} value={day.value}>
-                  {day.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Başlangıç
-            <input
-              type="time"
-              value={slotForm.startTime}
-              onChange={(event) =>
-                setSlotForm({ ...slotForm, startTime: event.target.value })
-              }
-              required
-            />
-          </label>
-          <label>
-            Bitiş
-            <input
-              type="time"
-              value={slotForm.endTime}
-              onChange={(event) =>
-                setSlotForm({ ...slotForm, endTime: event.target.value })
-              }
-              required
-            />
-          </label>
-        </div>
-        <button type="submit">Oturum Ekle</button>
-      </form>
 
       {error && <div className="error">{error}</div>}
 
@@ -306,6 +247,10 @@ export const SchedulePage = () => {
                   data={{ type: "course", courseId: course.id }}
                   isSelected={selectedCourseId === course.id}
                   onPointerDown={() => {
+                    setSelectedCourseId(course.id);
+                    setSelectedExamId(null);
+                  }}
+                  onClick={() => {
                     setSelectedCourseId(course.id);
                     setSelectedExamId(null);
                   }}

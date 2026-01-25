@@ -97,6 +97,15 @@ select {
   font-size: 14px;
 }
 
+textarea.csv-input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
 button {
   background: #1d4ed8;
   color: white;
