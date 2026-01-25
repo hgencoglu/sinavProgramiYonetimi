@@ -6,6 +6,9 @@ export const RoomsPage = () => {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const [csvText, setCsvText] = useState("");
+  const [csvLoading, setCsvLoading] = useState(false);
   const [form, setForm] = useState({ name: "", capacity: 0, location: "" });
 
   const loadData = async () => {
@@ -61,6 +64,78 @@ export const RoomsPage = () => {
     }
     await apiService.deleteRoom(id);
     await loadData();
+  };
+
+  const parseCsvLines = (text: string) => {
+    const lines = text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) {
+      return [];
+    }
+
+    const header = lines[0].toLowerCase();
+    const startIndex = header.includes("name") ? 1 : 0;
+
+    return lines.slice(startIndex).map((line) =>
+      line
+        .split(/[;,]/)
+        .map((value) => value.trim())
+        .filter(Boolean)
+    );
+  };
+
+  const handleCsvImport = async () => {
+    setCsvError(null);
+    if (!csvText.trim()) {
+      setCsvError("CSV içerigi bos olamaz");
+      return;
+    }
+
+    const rows = parseCsvLines(csvText);
+    if (rows.length === 0) {
+      setCsvError("CSV satirlari bulunamadi");
+      return;
+    }
+
+    setCsvLoading(true);
+    try {
+      for (const row of rows) {
+        const [name, capacityRaw, location] = row;
+        if (!name || !capacityRaw) {
+          throw new Error("CSV alanlari eksik");
+        }
+
+        const capacity = Number(capacityRaw);
+        if (!Number.isFinite(capacity) || capacity < 0) {
+          throw new Error(`Gecersiz kapasite: ${capacityRaw}`);
+        }
+
+        await apiService.createRoom({
+          name,
+          capacity,
+          location: location || null,
+        });
+      }
+
+      await loadData();
+      setCsvText("");
+    } catch (err) {
+      setCsvError((err as Error).message);
+    } finally {
+      setCsvLoading(false);
+    }
+  };
+
+  const handleCsvFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    const text = await file.text();
+    setCsvText(text);
   };
 
   return (
@@ -126,6 +201,25 @@ export const RoomsPage = () => {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="card form">
+        <h3>CSV ile Toplu Derslik Ekleme</h3>
+        <p className="muted">
+          Ornek baslik: name,capacity,location (Konum opsiyonel)
+        </p>
+        <input type="file" accept=".csv,text/csv" onChange={handleCsvFile} />
+        <textarea
+          className="csv-input"
+          rows={8}
+          placeholder="CSV icerigini buraya yapistirabilirsiniz"
+          value={csvText}
+          onChange={(event) => setCsvText(event.target.value)}
+        />
+        {csvError && <div className="error">{csvError}</div>}
+        <button type="button" onClick={handleCsvImport} disabled={csvLoading}>
+          {csvLoading ? "Kaydediliyor..." : "Kaydet"}
+        </button>
       </div>
     </div>
   );

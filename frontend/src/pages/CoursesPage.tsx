@@ -295,7 +295,7 @@ export const CoursesPage = () => {
         />
         {csvError && <div className="error">{csvError}</div>}
         <button type="button" onClick={handleCsvImport} disabled={csvLoading}>
-          {csvLoading ? "Yukleniyor..." : "CSV Icerigini Iceri Al"}
+          {csvLoading ? "Kaydediliyor..." : "Kaydet"}
         </button>
       </div>
     </div>
