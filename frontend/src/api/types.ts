@@ -27,6 +27,7 @@ export interface Room {
   name: string;
   capacity: number;
   location?: string | null;
+  roomType: string;
 }
 
 export interface ExamSlot {

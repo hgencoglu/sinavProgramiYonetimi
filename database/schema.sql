@@ -18,7 +18,8 @@ CREATE TABLE rooms (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name VARCHAR(100) NOT NULL UNIQUE,
   capacity INTEGER NOT NULL,
-  location VARCHAR(150)
+  location VARCHAR(150),
+  room_type VARCHAR(50) NOT NULL DEFAULT 'Derslik'
 );
 
 CREATE TABLE courses (

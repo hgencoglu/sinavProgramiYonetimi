@@ -13,4 +13,5 @@ export interface IExamRepository {
   create(input: ExamInput): Promise<Exam>;
   update(id: string, input: ExamInput): Promise<Exam | null>;
   delete(id: string): Promise<boolean>;
+  deleteByCourseSlot(courseId: string, slotId: string): Promise<number>;
 }

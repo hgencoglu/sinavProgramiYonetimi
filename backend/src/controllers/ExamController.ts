@@ -126,11 +126,12 @@ export class ExamController {
   });
 
   delete = asyncHandler(async (req: Request, res: Response) => {
-    const deleted = await this.service.delete(req.params.id);
-    if (!deleted) {
+    const exam = await this.service.get(req.params.id);
+    if (!exam) {
       res.status(404).json({ message: "Sinav bulunamadi" });
       return;
     }
+    await this.service.deleteByCourseSlot(exam.course.id, exam.slot.id);
     res.status(204).send();
   });
 }

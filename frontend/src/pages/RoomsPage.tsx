@@ -9,7 +9,12 @@ export const RoomsPage = () => {
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvText, setCsvText] = useState("");
   const [csvLoading, setCsvLoading] = useState(false);
-  const [form, setForm] = useState({ name: "", capacity: 0, location: "" });
+  const [form, setForm] = useState({
+    name: "",
+    capacity: 0,
+    location: "",
+    roomType: "Derslik",
+  });
 
   const loadData = async () => {
     const data = await apiService.listRooms();
@@ -22,7 +27,7 @@ export const RoomsPage = () => {
 
   const resetForm = () => {
     setSelectedId(null);
-    setForm({ name: "", capacity: 0, location: "" });
+    setForm({ name: "", capacity: 0, location: "", roomType: "Derslik" });
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -34,12 +39,14 @@ export const RoomsPage = () => {
           name: form.name,
           capacity: form.capacity,
           location: form.location || null,
+          roomType: form.roomType,
         });
       } else {
         await apiService.createRoom({
           name: form.name,
           capacity: form.capacity,
           location: form.location || null,
+          roomType: form.roomType,
         });
       }
       await loadData();
@@ -55,6 +62,7 @@ export const RoomsPage = () => {
       name: room.name,
       capacity: room.capacity,
       location: room.location ?? "",
+      roomType: room.roomType ?? "Derslik",
     });
   };
 
@@ -109,7 +117,7 @@ export const RoomsPage = () => {
     try {
       const errors: string[] = [];
       for (const row of rows) {
-        const [name, capacityRaw, location] = row;
+        const [name, capacityRaw, location, roomTypeRaw] = row;
         if (!name || !capacityRaw) {
           errors.push("CSV alanlari eksik");
           continue;
@@ -121,11 +129,13 @@ export const RoomsPage = () => {
           continue;
         }
 
+        const roomType = roomTypeRaw || "Derslik";
         try {
           await apiService.createRoom({
             name,
             capacity,
             location: location || null,
+            roomType,
           });
         } catch (err) {
           const message = (err as Error).message;
@@ -190,6 +200,17 @@ export const RoomsPage = () => {
               }
             />
           </label>
+          <label>
+            Derslik Türü
+            <select
+              value={form.roomType}
+              onChange={(event) => setForm({ ...form, roomType: event.target.value })}
+            >
+              <option value="Derslik">Derslik</option>
+              <option value="Bilgisayar Laboratuvari">Bilgisayar Laboratuvarı</option>
+              <option value="Atolye">Atölye</option>
+            </select>
+          </label>
         </div>
         {error && <div className="error">{error}</div>}
         <div className="actions">
@@ -206,7 +227,8 @@ export const RoomsPage = () => {
             <div>
               <strong>{room.name}</strong>
               <div className="muted">
-                Kapasite: {room.capacity} {room.location ? `| ${room.location}` : ""}
+                Kapasite: {room.capacity} | {room.roomType}
+                {room.location ? ` | ${room.location}` : ""}
               </div>
             </div>
             <div className="actions">
@@ -224,7 +246,7 @@ export const RoomsPage = () => {
       <div className="card form">
         <h3>CSV ile Toplu Derslik Ekleme</h3>
         <p className="muted">
-          Ornek baslik: name,capacity,location (Konum opsiyonel)
+          Ornek baslik: name,capacity,location,roomType (Konum ve tur opsiyonel)
         </p>
         <input type="file" accept=".csv,text/csv" onChange={handleCsvFile} />
         <textarea

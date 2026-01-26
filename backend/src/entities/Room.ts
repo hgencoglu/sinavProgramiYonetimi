@@ -15,6 +15,9 @@ export class Room {
   @Column({ type: "varchar", length: 150, nullable: true })
   location?: string;
 
+  @Column({ type: "varchar", length: 50, name: "room_type", default: "Derslik" })
+  roomType!: string;
+
   @OneToMany(() => Exam, (exam) => exam.room)
   exams!: Exam[];
 }

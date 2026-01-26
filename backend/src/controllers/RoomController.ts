@@ -20,10 +20,11 @@ export class RoomController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { name, capacity, location } = req.body as {
+    const { name, capacity, location, roomType } = req.body as {
       name?: string;
       capacity?: number;
       location?: string;
+      roomType?: string;
     };
 
     if (!name || typeof capacity !== "number") {
@@ -31,15 +32,21 @@ export class RoomController {
       return;
     }
 
-    const created = await this.service.create({ name, capacity, location });
+    const created = await this.service.create({
+      name,
+      capacity,
+      location,
+      roomType,
+    });
     res.status(201).json(created);
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { name, capacity, location } = req.body as {
+    const { name, capacity, location, roomType } = req.body as {
       name?: string;
       capacity?: number;
       location?: string;
+      roomType?: string;
     };
 
     if (!name || typeof capacity !== "number") {
@@ -51,6 +58,7 @@ export class RoomController {
       name,
       capacity,
       location,
+      roomType,
     });
     if (!updated) {
       res.status(404).json({ message: "Derslik bulunamadi" });

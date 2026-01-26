@@ -127,7 +127,12 @@ export class ApiService {
     return this.client.request<Room[]>("/api/rooms");
   }
 
-  createRoom(input: { name: string; capacity: number; location?: string | null }) {
+  createRoom(input: {
+    name: string;
+    capacity: number;
+    location?: string | null;
+    roomType?: string | null;
+  }) {
     return this.client.request<Room>("/api/rooms", {
       method: "POST",
       body: JSON.stringify(input),
@@ -136,7 +141,12 @@ export class ApiService {
 
   updateRoom(
     id: string,
-    input: { name: string; capacity: number; location?: string | null }
+    input: {
+      name: string;
+      capacity: number;
+      location?: string | null;
+      roomType?: string | null;
+    }
   ) {
     return this.client.request<Room>(`/api/rooms/${id}`, {
       method: "PUT",

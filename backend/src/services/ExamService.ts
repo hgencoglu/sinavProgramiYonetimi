@@ -23,4 +23,8 @@ export class ExamService {
   delete(id: string): Promise<boolean> {
     return this.repository.delete(id);
   }
+
+  deleteByCourseSlot(courseId: string, slotId: string): Promise<number> {
+    return this.repository.deleteByCourseSlot(courseId, slotId);
+  }
 }

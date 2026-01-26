@@ -182,4 +182,15 @@ export class TypeormExamRepository implements IExamRepository {
     const result = await this.repository.delete(id);
     return (result.affected ?? 0) > 0;
   }
+
+  async deleteByCourseSlot(courseId: string, slotId: string): Promise<number> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .delete()
+      .from(Exam)
+      .where("course_id = :courseId", { courseId })
+      .andWhere("slot_id = :slotId", { slotId })
+      .execute();
+    return result.affected ?? 0;
+  }
 }

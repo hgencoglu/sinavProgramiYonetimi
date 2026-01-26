@@ -406,7 +406,9 @@ export const SchedulePage = () => {
                 <DraggableCard
                   key={course.id}
                   id={`course:${course.id}`}
-                  label={`${course.code} - ${course.name}`}
+                  label={`${course.code} - ${course.name}${
+                    course.studentCount ? ` (${course.studentCount})` : ""
+                  }`}
                   data={{ type: "course", courseId: course.id }}
                   isSelected={selectedCourseId === course.id}
                   onClick={() => {
@@ -430,7 +432,7 @@ export const SchedulePage = () => {
                   <option value="">Tüm Derslikler</option>
                   {rooms.map((room) => (
                     <option key={room.id} value={room.id}>
-                      {room.name}
+                      {room.name} ({room.capacity}) - {room.roomType}
                     </option>
                   ))}
                 </select>

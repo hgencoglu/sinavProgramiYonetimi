@@ -18,6 +18,7 @@ export class TypeormRoomRepository implements IRoomRepository {
       name: input.name,
       capacity: input.capacity,
       location: input.location ?? null,
+      roomType: input.roomType ?? "Derslik",
     });
     return this.repository.save(entity);
   }
@@ -28,6 +29,7 @@ export class TypeormRoomRepository implements IRoomRepository {
       name: input.name,
       capacity: input.capacity,
       location: input.location ?? null,
+      roomType: input.roomType ?? "Derslik",
     });
     if (!entity) {
       return null;

@@ -24,8 +24,8 @@ DELETE FROM instructors WHERE id = $1;
 -- Rooms
 SELECT * FROM rooms ORDER BY name;
 SELECT * FROM rooms WHERE id = $1;
-INSERT INTO rooms (name, capacity, location) VALUES ($1, $2, $3) RETURNING *;
-UPDATE rooms SET name = $2, capacity = $3, location = $4 WHERE id = $1 RETURNING *;
+INSERT INTO rooms (name, capacity, location, room_type) VALUES ($1, $2, $3, $4) RETURNING *;
+UPDATE rooms SET name = $2, capacity = $3, location = $4, room_type = $5 WHERE id = $1 RETURNING *;
 DELETE FROM rooms WHERE id = $1;
 
 -- Courses

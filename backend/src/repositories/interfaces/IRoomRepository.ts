@@ -4,6 +4,7 @@ export interface RoomInput {
   name: string;
   capacity: number;
   location?: string | null;
+  roomType?: string | null;
 }
 
 export interface IRoomRepository {
