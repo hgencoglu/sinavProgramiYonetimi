@@ -17,6 +17,7 @@ export const CoursesPage = () => {
     term: 1,
     departmentId: "",
     instructorId: "",
+    studentCount: 0,
   });
 
   const loadData = async () => {
@@ -36,7 +37,7 @@ export const CoursesPage = () => {
 
   const resetForm = () => {
     setSelectedId(null);
-    setForm({ code: "", name: "", term: 1, departmentId: "", instructorId: "" });
+    setForm({ code: "", name: "", term: 1, departmentId: "", instructorId: "", studentCount: 0 });
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -50,6 +51,7 @@ export const CoursesPage = () => {
           term: form.term,
           departmentId: form.departmentId,
           instructorId: form.instructorId || null,
+          studentCount: form.studentCount || null,
         });
       } else {
         await apiService.createCourse({
@@ -58,6 +60,7 @@ export const CoursesPage = () => {
           term: form.term,
           departmentId: form.departmentId,
           instructorId: form.instructorId || null,
+          studentCount: form.studentCount || null,
         });
       }
       await loadData();
@@ -75,6 +78,7 @@ export const CoursesPage = () => {
       term: course.term,
       departmentId: course.department.id,
       instructorId: course.instructor?.id ?? "",
+      studentCount: course.studentCount ?? 0,
     });
   };
 
@@ -123,7 +127,7 @@ export const CoursesPage = () => {
     setCsvLoading(true);
     try {
       for (const row of rows) {
-        const [code, name, termRaw, departmentName, instructorEmail] = row;
+        const [code, name, termRaw, departmentName, instructorEmail, studentCountRaw] = row;
         if (!code || !name || !termRaw || !departmentName) {
           throw new Error("CSV alanlari eksik");
         }
@@ -147,12 +151,18 @@ export const CoursesPage = () => {
             )
           : null;
 
+        const studentCount = studentCountRaw ? Number(studentCountRaw) : null;
+        if (studentCount !== null && (!Number.isInteger(studentCount) || studentCount < 0)) {
+          throw new Error(`Gecersiz ogrenci sayisi: ${studentCountRaw}`);
+        }
+
         await apiService.createCourse({
           code,
           name,
           term,
           departmentId: department.id,
           instructorId: instructor?.id ?? null,
+          studentCount: studentCount,
         });
       }
 
@@ -229,7 +239,7 @@ export const CoursesPage = () => {
             </select>
           </label>
           <label>
-            Hoca
+            Akademisyen
             <select
               value={form.instructorId}
               onChange={(event) =>
@@ -243,6 +253,17 @@ export const CoursesPage = () => {
                 </option>
               ))}
             </select>
+          </label>
+          <label>
+            Öğrenci Sayısı
+            <input
+              type="number"
+              min={0}
+              value={form.studentCount}
+              onChange={(event) =>
+                setForm({ ...form, studentCount: Number(event.target.value) })
+              }
+            />
           </label>
         </div>
         {error && <div className="error">{error}</div>}
@@ -265,7 +286,10 @@ export const CoursesPage = () => {
                 {course.department.name} | {course.term}. dönem |{" "}
                 {course.instructor
                   ? `${course.instructor.firstName} ${course.instructor.lastName}`
-                  : "Hoca yok"}
+                  : "Akademisyen yok"}
+                {course.studentCount !== null && course.studentCount !== undefined && (
+                  <> | {course.studentCount} öğrenci</>
+                )}
               </div>
             </div>
             <div className="actions">
@@ -283,7 +307,7 @@ export const CoursesPage = () => {
       <div className="card form">
         <h3>CSV ile Toplu Ders Ekleme</h3>
         <p className="muted">
-          Ornek baslik: code,name,term,departmentName,instructorEmail (Email opsiyonel)
+          Ornek baslik: code,name,term,departmentName,instructorEmail,studentCount (Email ve öğrenci sayısı opsiyonel)
         </p>
         <input type="file" accept=".csv,text/csv" onChange={handleCsvFile} />
         <textarea

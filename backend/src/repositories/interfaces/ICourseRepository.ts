@@ -6,6 +6,7 @@ export interface CourseInput {
   term: number;
   departmentId: string;
   instructorId?: string | null;
+  studentCount?: number | null;
 }
 
 export interface ICourseRepository {

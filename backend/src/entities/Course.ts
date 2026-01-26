@@ -24,6 +24,9 @@ export class Course {
   @Column({ type: "int" })
   term!: number;
 
+  @Column({ type: "int", name: "student_count", nullable: true, default: 0 })
+  studentCount?: number;
+
   @ManyToOne(() => Department, (department) => department.courses, {
     nullable: false,
   })

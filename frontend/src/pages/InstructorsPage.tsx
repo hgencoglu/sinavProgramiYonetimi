@@ -163,7 +163,7 @@ export const InstructorsPage = () => {
 
   return (
     <div className="page">
-      <h2>Hoca Bilgisi Girişi / Düzenleme</h2>
+      <h2>Akademisyen Bilgisi Girişi / Düzenleme</h2>
       <form className="card form" onSubmit={handleSubmit}>
         <div className="form-grid">
           <label>
@@ -256,7 +256,7 @@ export const InstructorsPage = () => {
       </div>
 
       <div className="card form">
-        <h3>CSV ile Toplu Hoca Ekleme</h3>
+        <h3>CSV ile Toplu Akademisyen Ekleme</h3>
         <p className="muted">
           Ornek baslik: firstName,lastName,email,phone,departmentName (Telefon opsiyonel)
         </p>

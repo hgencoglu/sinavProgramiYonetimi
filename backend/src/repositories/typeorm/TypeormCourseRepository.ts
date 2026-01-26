@@ -40,6 +40,7 @@ export class TypeormCourseRepository implements ICourseRepository {
       code: input.code,
       name: input.name,
       term: input.term,
+      studentCount: input.studentCount ?? 0,
       department,
       instructor,
     });
@@ -66,6 +67,7 @@ export class TypeormCourseRepository implements ICourseRepository {
       code: input.code,
       name: input.name,
       term: input.term,
+      studentCount: input.studentCount ?? 0,
       department,
       instructor,
     });

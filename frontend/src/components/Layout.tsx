@@ -17,7 +17,7 @@ export const Layout = () => {
           <NavLink to="/schedule">Program</NavLink>
           <NavLink to="/courses">Dersler</NavLink>
           <NavLink to="/rooms">Derslikler</NavLink>
-          <NavLink to="/instructors">Hocalar</NavLink>
+          <NavLink to="/instructors">Akademisyenler</NavLink>
         </nav>
         <button className="secondary" onClick={handleLogout}>
           Çıkış

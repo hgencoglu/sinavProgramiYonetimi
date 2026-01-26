@@ -92,6 +92,7 @@ export class ApiService {
     term: number;
     departmentId: string;
     instructorId?: string | null;
+    studentCount?: number | null;
   }) {
     return this.client.request<Course>("/api/courses", {
       method: "POST",
@@ -107,6 +108,7 @@ export class ApiService {
       term: number;
       departmentId: string;
       instructorId?: string | null;
+      studentCount?: number | null;
     }
   ) {
     return this.client.request<Course>(`/api/courses/${id}`, {
