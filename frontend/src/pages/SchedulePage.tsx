@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DndContext, DragEndEvent, useDroppable } from "@dnd-kit/core";
+import { DndContext, DragEndEvent, useDroppable, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
 import { ScheduleBoard } from "../components/ScheduleBoard";
@@ -142,10 +142,15 @@ export const SchedulePage = () => {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over) {
+      console.log("Drag iptal edildi: over yok");
       return;
     }
 
-    if (String(over.id) === "unscheduled-drop") {
+    const overId = String(over.id);
+    const activeId = String(active.id);
+    console.log("Drag end:", { activeId, overId, activeData: active.data.current });
+
+    if (overId === "unscheduled-drop") {
       const data = active.data.current as { type: string; examId?: string };
       if (data.type === "exam" && data.examId) {
         removeExamFromSchedule(data.examId);
@@ -153,23 +158,48 @@ export const SchedulePage = () => {
       return;
     }
 
-    const [, slotId, roomId] = String(over.id).split(":");
+    // cell:slotId:roomId formatını parse et
+    if (!overId.startsWith("cell:")) {
+      console.warn("Beklenmeyen over.id formatı:", overId);
+      return;
+    }
+
+    const parts = overId.split(":");
+    if (parts.length !== 3) {
+      console.warn("Hatalı cell ID formatı:", overId);
+      return;
+    }
+
+    const [, slotId, roomId] = parts;
     if (!slotId || !roomId) {
+      console.warn("Eksik slotId veya roomId:", { slotId, roomId });
       return;
     }
 
     const data = active.data.current as { type: string; courseId?: string; examId?: string };
     if (data.type === "course" && data.courseId) {
+      console.log("Ders bırakılıyor:", { courseId: data.courseId, slotId, roomId });
       handleDropCourse(data.courseId, slotId, roomId);
-    }
-    if (data.type === "exam" && data.examId) {
+    } else if (data.type === "exam" && data.examId) {
+      console.log("Sınav taşınıyor:", { examId: data.examId, slotId, roomId });
       handleDropExam(data.examId, slotId, roomId);
+    } else {
+      console.warn("Bilinmeyen drag tipi veya eksik ID:", data);
     }
   };
 
   const { setNodeRef: setUnscheduledRef, isOver: isOverUnscheduled } = useDroppable({
     id: "unscheduled-drop",
   });
+
+  // Touch ve pointer desteği için sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8, // 8px hareket edince drag başlasın (yanlışlıkla drag'i önler)
+      },
+    })
+  );
 
   const handleExamContextMenu = (
     event: React.MouseEvent<HTMLDivElement>,
@@ -217,7 +247,7 @@ export const SchedulePage = () => {
 
       {error && <div className="error">{error}</div>}
 
-      <DndContext onDragEnd={handleDragEnd}>
+      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
         <div className="schedule-layout">
           <aside className="schedule-sidebar card">
             <h3>Atanmayan Dersler</h3>

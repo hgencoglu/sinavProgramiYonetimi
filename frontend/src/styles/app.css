@@ -186,6 +186,10 @@ button.danger {
   user-select: none;
 }
 
+.draggable:active {
+  cursor: grabbing;
+}
+
 .draggable.selected {
   background: #dcfce7;
   outline: 2px solid #16a34a;

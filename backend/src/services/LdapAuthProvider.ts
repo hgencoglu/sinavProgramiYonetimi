@@ -4,7 +4,22 @@ import { AuthUser, IAuthProvider } from "./IAuthProvider";
 
 export class LdapAuthProvider implements IAuthProvider {
   async authenticate(username: string, password: string): Promise<AuthUser> {
-    const client = ldap.createClient({ url: env.ldap.url });
+    // LDAP konfigürasyon kontrolü
+    if (!env.ldap.url || !env.ldap.bindDn || !env.ldap.searchBase || !env.ldap.searchFilter) {
+      console.error("LDAP konfigürasyonu eksik:", {
+        url: env.ldap.url ? "var" : "yok",
+        bindDn: env.ldap.bindDn ? "var" : "yok",
+        searchBase: env.ldap.searchBase ? "var" : "yok",
+        searchFilter: env.ldap.searchFilter ? "var" : "yok",
+      });
+      throw new Error("LDAP konfigürasyonu eksik");
+    }
+
+    const client = ldap.createClient({
+      url: env.ldap.url,
+      timeout: 10000, // 10 saniye timeout
+      connectTimeout: 10000,
+    });
 
     const bind = (dn: string, credential: string) =>
       new Promise<void>((resolve, reject) => {
@@ -48,11 +63,28 @@ export class LdapAuthProvider implements IAuthProvider {
       });
 
     try {
-      await bind(env.ldap.bindDn, env.ldap.bindPassword);
-      const userResult = await searchUser();
+      // Admin bind (LDAP sunucuya bağlanma)
+      try {
+        await bind(env.ldap.bindDn, env.ldap.bindPassword);
+      } catch (err) {
+        console.error("LDAP admin bind hatasi:", err);
+        throw new Error("LDAP sunucuya baglanilamadi");
+      }
+
+      // Kullanıcı arama
+      let userResult: { dn: string; entry: Record<string, string> };
+      try {
+        userResult = await searchUser();
+      } catch (err) {
+        console.error("LDAP kullanici arama hatasi:", err);
+        throw new Error("AUTH_FAILED");
+      }
+
+      // Kullanıcı şifre doğrulama
       try {
         await bind(userResult.dn, password);
       } catch (err) {
+        console.error("LDAP kullanici sifre dogrulama hatasi:", err);
         throw new Error("AUTH_FAILED");
       }
 
@@ -68,12 +100,26 @@ export class LdapAuthProvider implements IAuthProvider {
         email: userResult.entry.mail || null,
       };
     } catch (err) {
-      if (String((err as Error).message).includes("LDAP kullanicisi bulunamadi")) {
+      const errorMessage = (err as Error).message;
+      if (
+        errorMessage.includes("LDAP kullanicisi bulunamadi") ||
+        errorMessage === "AUTH_FAILED"
+      ) {
         throw new Error("AUTH_FAILED");
       }
-      throw err;
+      // Diğer LDAP hatalarını logla ama güvenlik için genel mesaj döndür
+      console.error("LDAP authentication hatasi:", {
+        message: errorMessage,
+        username: username,
+      });
+      throw new Error("AUTH_FAILED");
     } finally {
-      client.unbind();
+      try {
+        client.unbind();
+      } catch (unbindErr) {
+        // Unbind hatası önemli değil, logla
+        console.warn("LDAP unbind hatasi:", unbindErr);
+      }
     }
   }
 }

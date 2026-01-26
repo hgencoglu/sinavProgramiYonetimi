@@ -25,7 +25,16 @@ export class ApiClient {
 
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(text || "API hatasi");
+      let errorMessage = "API hatasi";
+      
+      try {
+        const json = JSON.parse(text);
+        errorMessage = json.message || text || errorMessage;
+      } catch {
+        errorMessage = text || errorMessage;
+      }
+      
+      throw new Error(errorMessage);
     }
 
     if (response.status === 204) {

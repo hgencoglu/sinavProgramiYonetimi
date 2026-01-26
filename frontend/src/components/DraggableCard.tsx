@@ -33,15 +33,29 @@ export const DraggableCard = ({
     opacity: isDragging ? 0.6 : 1,
   };
 
+  // Drag için listeners'ı kullan, ama onClick ve onPointerDown'ı da destekle
+  // onClick sadece drag olmadığında çalışsın
+  const handleClick = (e: React.MouseEvent) => {
+    if (!isDragging && onClick) {
+      onClick();
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (onPointerDown) {
+      onPointerDown();
+    }
+  };
+
   return (
     <div
       ref={setNodeRef}
       style={style}
       className={`card draggable ${className ?? ""} ${isSelected ? "selected" : ""}`}
-      {...listeners}
       {...attributes}
-      onClick={onClick}
-      onPointerDown={onPointerDown}
+      {...listeners}
+      onClick={handleClick}
+      onPointerDown={handlePointerDown}
       onContextMenu={onContextMenu}
     >
       {label}

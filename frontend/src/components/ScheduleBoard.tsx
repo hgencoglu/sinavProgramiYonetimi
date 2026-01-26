@@ -70,15 +70,22 @@ export const ScheduleBoard = ({
               );
             }
 
+            // Seçili derslik için cell oluştur (filteredRooms tek derslik içeriyor)
             const room = rooms[0];
+            if (!room) {
+              return (
+                <div key={`${day.value}-${slotId}`} className="cell empty" />
+              );
+            }
+
             const exam = exams.find(
-              (item) => item.slot.id === slotId && item.room.id === room?.id
+              (item) => item.slot.id === slotId && item.room.id === room.id
             );
 
             return (
               <DroppableCell
                 key={`${day.value}-${slotId}`}
-                id={`cell:${slotId}:${room?.id ?? ""}`}
+                id={`cell:${slotId}:${room.id}`}
               >
                 {exam ? (
                   <DraggableCard

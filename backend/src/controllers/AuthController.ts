@@ -20,10 +20,22 @@ export class AuthController {
       const result = await this.service.login(username, password);
       res.json(result);
     } catch (err) {
-      if ((err as Error).message === "AUTH_FAILED") {
-        res.status(401).json({ message: "Giris basarisiz" });
+      const errorMessage = (err as Error).message;
+      
+      if (errorMessage === "AUTH_FAILED") {
+        res.status(401).json({ message: "Kullanici adi veya sifre hatali" });
         return;
       }
+      
+      // LDAP konfigürasyon hataları için 500 döndür
+      if (errorMessage.includes("LDAP konfigürasyonu") || errorMessage.includes("baglanilamadi")) {
+        console.error("LDAP konfigürasyon hatasi:", errorMessage);
+        res.status(500).json({ message: "LDAP yapilandirma hatasi" });
+        return;
+      }
+      
+      // Diğer hatalar için genel mesaj
+      console.error("Authentication hatasi:", errorMessage);
       throw err;
     }
   });
