@@ -36,6 +36,20 @@ npm run dev
 
 SQL şeması `database/schema.sql` ve örnek sorgular `database/queries.sql` içindedir.
 
+### Migration'lar
+
+Migration dosyaları `database/migrations/` klasöründedir. Yeni migration'ları uygulamak için:
+
+```sql
+-- PostgreSQL'de migration dosyasını çalıştırın
+\i database/migrations/001_add_student_count_to_courses.sql
+```
+
+veya psql ile:
+```bash
+psql -U postgres -d sinav_programi -f database/migrations/001_add_student_count_to_courses.sql
+```
+
 ## Özellikler
 
 - LDAP destekli login

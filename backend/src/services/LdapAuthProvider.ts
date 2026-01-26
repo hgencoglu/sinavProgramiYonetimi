@@ -5,12 +5,12 @@ import { AuthUser, IAuthProvider } from "./IAuthProvider";
 export class LdapAuthProvider implements IAuthProvider {
   async authenticate(username: string, password: string): Promise<AuthUser> {
     // LDAP konfigürasyon kontrolü
-    if (!env.ldap.url || !env.ldap.bindDn || !env.ldap.baseDn || !env.ldap.searchFilter) {
+    if (!env.ldap.url || !env.ldap.bindDn || !env.ldap.baseDn || !env.ldap.userFilter) {
       console.error("LDAP konfigürasyonu eksik:", {
         url: env.ldap.url ? "var" : "yok",
         bindDn: env.ldap.bindDn ? "var" : "yok",
         baseDn: env.ldap.baseDn ? "var" : "yok",
-        searchFilter: env.ldap.searchFilter ? "var" : "yok",
+        userFilter: env.ldap.userFilter ? "var" : "yok",
       });
       throw new Error("LDAP konfigürasyonu eksik");
     }
@@ -34,7 +34,7 @@ export class LdapAuthProvider implements IAuthProvider {
 
     const searchUser = () =>
       new Promise<{ dn: string; entry: Record<string, string> }>((resolve, reject) => {
-        const filter = env.ldap.searchFilter.replace("{{username}}", username);
+        const filter = env.ldap.userFilter.replace("{{username}}", username);
         client.search(
           env.ldap.baseDn,
           { scope: "sub", filter },

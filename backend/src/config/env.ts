@@ -39,6 +39,6 @@ export const env = {
     bindDn: process.env.LDAP_BIND_DN ?? "",
     bindPassword: process.env.LDAP_BIND_PASSWORD ?? "",
     baseDn: process.env.LDAP_BASE_DN ?? "",
-    searchFilter: process.env.LDAP_SEARCH_FILTER ?? "",
+    userFilter: process.env.LDAP_USER_FILTER ?? process.env.LDAP_SEARCH_FILTER ?? "",
   },
 };
