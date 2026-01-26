@@ -35,9 +35,16 @@ export class ExamController {
       const created = await this.service.create({ courseId, slotId, roomId });
       res.status(201).json(created);
     } catch (err) {
-      if ((err as Error).message === "INSTRUCTOR_CONFLICT") {
+      const errorMessage = (err as Error).message;
+      if (errorMessage === "INSTRUCTOR_CONFLICT") {
         res.status(400).json({
           message: "Ayni hoca ayni tarih ve saatte sinava atanamaz",
+        });
+        return;
+      }
+      if (errorMessage === "CAPACITY_EXCEEDED") {
+        res.status(400).json({
+          message: "Derslik kapasitesi dersi alan ogrenci sayisindan kucuk",
         });
         return;
       }
@@ -69,9 +76,16 @@ export class ExamController {
       }
       res.json(updated);
     } catch (err) {
-      if ((err as Error).message === "INSTRUCTOR_CONFLICT") {
+      const errorMessage = (err as Error).message;
+      if (errorMessage === "INSTRUCTOR_CONFLICT") {
         res.status(400).json({
           message: "Ayni hoca ayni tarih ve saatte sinava atanamaz",
+        });
+        return;
+      }
+      if (errorMessage === "CAPACITY_EXCEEDED") {
+        res.status(400).json({
+          message: "Derslik kapasitesi dersi alan ogrenci sayisindan kucuk",
         });
         return;
       }

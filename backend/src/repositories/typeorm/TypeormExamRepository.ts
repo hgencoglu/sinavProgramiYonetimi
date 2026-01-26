@@ -38,6 +38,12 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("Gecersiz sinav bilgisi");
     }
 
+    // Derslik kontenjanı kontrolü
+    const studentCount = course.studentCount ?? 0;
+    if (studentCount > room.capacity) {
+      throw new Error("CAPACITY_EXCEEDED");
+    }
+
     if (course.instructor) {
       const conflict = await this.repository
         .createQueryBuilder("exam")
@@ -71,6 +77,12 @@ export class TypeormExamRepository implements IExamRepository {
 
     if (!course || !slot || !room) {
       throw new Error("Gecersiz sinav bilgisi");
+    }
+
+    // Derslik kontenjanı kontrolü
+    const studentCount = course.studentCount ?? 0;
+    if (studentCount > room.capacity) {
+      throw new Error("CAPACITY_EXCEEDED");
     }
 
     if (course.instructor) {

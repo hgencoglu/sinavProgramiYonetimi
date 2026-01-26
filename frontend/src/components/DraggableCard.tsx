@@ -9,7 +9,6 @@ interface DraggableCardProps {
   className?: string;
   isSelected?: boolean;
   onClick?: () => void;
-  onPointerDown?: () => void;
   onContextMenu?: (event: React.MouseEvent<HTMLDivElement>) => void;
 }
 
@@ -20,7 +19,6 @@ export const DraggableCard = ({
   className,
   isSelected,
   onClick,
-  onPointerDown,
   onContextMenu,
 }: DraggableCardProps) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -33,17 +31,15 @@ export const DraggableCard = ({
     opacity: isDragging ? 0.6 : 1,
   };
 
-  // Drag için listeners'ı kullan, ama onClick ve onPointerDown'ı da destekle
-  // onClick sadece drag olmadığında çalışsın
+  // onClick için ayrı handler - drag olmadığında çalışsın
   const handleClick = (e: React.MouseEvent) => {
-    if (!isDragging && onClick) {
-      onClick();
+    // Eğer drag başladıysa click'i ignore et
+    if (isDragging) {
+      e.stopPropagation();
+      return;
     }
-  };
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if (onPointerDown) {
-      onPointerDown();
+    if (onClick) {
+      onClick();
     }
   };
 
@@ -53,12 +49,13 @@ export const DraggableCard = ({
       style={style}
       className={`card draggable ${className ?? ""} ${isSelected ? "selected" : ""}`}
       {...attributes}
-      {...listeners}
       onClick={handleClick}
-      onPointerDown={handlePointerDown}
       onContextMenu={onContextMenu}
     >
-      {label}
+      {/* Drag handle - listeners buraya uygulanıyor */}
+      <div {...listeners} style={{ cursor: "grab", width: "100%", height: "100%" }}>
+        {label}
+      </div>
     </div>
   );
 };

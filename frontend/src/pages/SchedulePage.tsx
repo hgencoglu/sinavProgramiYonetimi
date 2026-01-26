@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DndContext, DragEndEvent, useDroppable, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { DndContext, DragEndEvent, DragStartEvent, useDroppable, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
 import { ScheduleBoard } from "../components/ScheduleBoard";
@@ -139,6 +139,10 @@ export const SchedulePage = () => {
     }
   };
 
+  const handleDragStart = (event: DragStartEvent) => {
+    console.log("Drag başladı:", { activeId: event.active.id, activeData: event.active.data.current });
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over) {
@@ -193,10 +197,11 @@ export const SchedulePage = () => {
   });
 
   // Touch ve pointer desteği için sensors
+  // Distance: 5px - daha hassas drag başlatma
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
-        distance: 8, // 8px hareket edince drag başlasın (yanlışlıkla drag'i önler)
+        distance: 5,
       },
     })
   );
@@ -247,7 +252,7 @@ export const SchedulePage = () => {
 
       {error && <div className="error">{error}</div>}
 
-      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div className="schedule-layout">
           <aside className="schedule-sidebar card">
             <h3>Atanmayan Dersler</h3>
@@ -276,10 +281,6 @@ export const SchedulePage = () => {
                   label={`${course.code} - ${course.name}`}
                   data={{ type: "course", courseId: course.id }}
                   isSelected={selectedCourseId === course.id}
-                  onPointerDown={() => {
-                    setSelectedCourseId(course.id);
-                    setSelectedExamId(null);
-                  }}
                   onClick={() => {
                     setSelectedCourseId(course.id);
                     setSelectedExamId(null);
