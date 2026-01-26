@@ -47,8 +47,44 @@ export class LdapAuthProvider implements IAuthProvider {
             let found: { dn: string; entry: Record<string, string> } | null = null;
 
             res.on("searchEntry", (entry) => {
-              const object = entry.object as Record<string, string>;
-              found = { dn: entry.dn.toString(), entry: object };
+              // LDAP entry'yi parse et
+              // entry.object undefined olabilir, entry.pojson() kullan veya attributes'ı manuel parse et
+              let parsedEntry: Record<string, string> = {};
+              
+              try {
+                // Önce pojson() metodunu dene (varsa)
+                if (typeof entry.pojson === 'function') {
+                  const rawObject = entry.pojson();
+                  for (const [key, value] of Object.entries(rawObject || {})) {
+                    if (Array.isArray(value)) {
+                      parsedEntry[key] = value.length > 0 ? String(value[0]) : "";
+                    } else if (value !== undefined && value !== null) {
+                      parsedEntry[key] = String(value);
+                    }
+                  }
+                } else if (entry.object) {
+                  // entry.object kullan
+                  const rawObject = entry.object as Record<string, unknown>;
+                  for (const [key, value] of Object.entries(rawObject)) {
+                    if (Array.isArray(value)) {
+                      parsedEntry[key] = value.length > 0 ? String(value[0]) : "";
+                    } else if (value !== undefined && value !== null) {
+                      parsedEntry[key] = String(value);
+                    }
+                  }
+                } else if (entry.attributes) {
+                  // attributes array'inden parse et
+                  entry.attributes.forEach((attr: { type: string; values: Buffer[] | string[] }) => {
+                    if (attr.values && attr.values.length > 0) {
+                      parsedEntry[attr.type] = String(attr.values[0]);
+                    }
+                  });
+                }
+              } catch (parseErr) {
+                console.error("LDAP entry parse hatasi:", parseErr);
+              }
+              
+              found = { dn: entry.dn.toString(), entry: parsedEntry };
             });
             res.on("error", (searchErr) => reject(searchErr));
             res.on("end", () => {
@@ -89,10 +125,25 @@ export class LdapAuthProvider implements IAuthProvider {
       }
 
       // userResult.entry kontrolü
-      if (!userResult.entry) {
-        console.error("LDAP kullanici entry bulunamadi:", { dn: userResult.dn, username });
+      if (!userResult || !userResult.entry || Object.keys(userResult.entry).length === 0) {
+        console.error("LDAP kullanici entry bulunamadi veya bos:", { 
+          dn: userResult?.dn, 
+          username,
+          entry: userResult?.entry,
+          entryKeys: userResult?.entry ? Object.keys(userResult.entry) : [],
+          userResultType: typeof userResult,
+          userResultKeys: userResult ? Object.keys(userResult) : []
+        });
         throw new Error("AUTH_FAILED");
       }
+      
+      // Debug: entry içeriğini logla
+      console.log("LDAP kullanici entry bulundu:", {
+        dn: userResult.dn,
+        username,
+        entryKeys: Object.keys(userResult.entry),
+        sampleEntry: Object.fromEntries(Object.entries(userResult.entry).slice(0, 5)) // İlk 5 key'i göster
+      });
 
       const displayName =
         userResult.entry.displayName ||
