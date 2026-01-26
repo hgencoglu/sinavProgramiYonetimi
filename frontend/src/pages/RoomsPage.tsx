@@ -87,6 +87,11 @@ export const RoomsPage = () => {
     );
   };
 
+  const isDuplicateError = (message: string) => {
+    const lowered = message.toLowerCase();
+    return lowered.includes("duplicate") || lowered.includes("unique");
+  };
+
   const handleCsvImport = async () => {
     setCsvError(null);
     if (!csvText.trim()) {
@@ -102,26 +107,39 @@ export const RoomsPage = () => {
 
     setCsvLoading(true);
     try {
+      const errors: string[] = [];
       for (const row of rows) {
         const [name, capacityRaw, location] = row;
         if (!name || !capacityRaw) {
-          throw new Error("CSV alanlari eksik");
+          errors.push("CSV alanlari eksik");
+          continue;
         }
 
         const capacity = Number(capacityRaw);
         if (!Number.isFinite(capacity) || capacity < 0) {
-          throw new Error(`Gecersiz kapasite: ${capacityRaw}`);
+          errors.push(`Gecersiz kapasite: ${capacityRaw}`);
+          continue;
         }
 
-        await apiService.createRoom({
-          name,
-          capacity,
-          location: location || null,
-        });
+        try {
+          await apiService.createRoom({
+            name,
+            capacity,
+            location: location || null,
+          });
+        } catch (err) {
+          const message = (err as Error).message;
+          if (!isDuplicateError(message)) {
+            errors.push(message);
+          }
+        }
       }
 
       await loadData();
       setCsvText("");
+      if (errors.length > 0) {
+        setCsvError(errors.slice(0, 5).join(" | "));
+      }
     } catch (err) {
       setCsvError((err as Error).message);
     } finally {

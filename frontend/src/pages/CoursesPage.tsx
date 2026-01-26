@@ -11,6 +11,7 @@ export const CoursesPage = () => {
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvText, setCsvText] = useState("");
   const [csvLoading, setCsvLoading] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
   const [form, setForm] = useState({
     code: "",
     name: "",
@@ -111,6 +112,11 @@ export const CoursesPage = () => {
     );
   };
 
+  const isDuplicateError = (message: string) => {
+    const lowered = message.toLowerCase();
+    return lowered.includes("duplicate") || lowered.includes("unique");
+  };
+
   const handleCsvImport = async () => {
     setCsvError(null);
     if (!csvText.trim()) {
@@ -126,15 +132,18 @@ export const CoursesPage = () => {
 
     setCsvLoading(true);
     try {
+      const errors: string[] = [];
       for (const row of rows) {
         const [code, name, termRaw, departmentName, instructorEmail, studentCountRaw] = row;
         if (!code || !name || !termRaw || !departmentName) {
-          throw new Error("CSV alanlari eksik");
+          errors.push("CSV alanlari eksik");
+          continue;
         }
 
         const term = Number(termRaw);
         if (!Number.isInteger(term) || term < 1 || term > 8) {
-          throw new Error(`Gecersiz donem: ${termRaw}`);
+          errors.push(`Gecersiz donem: ${termRaw}`);
+          continue;
         }
 
         const department = departments.find(
@@ -142,7 +151,8 @@ export const CoursesPage = () => {
         );
 
         if (!department) {
-          throw new Error(`Bolum bulunamadi: ${departmentName}`);
+          errors.push(`Bolum bulunamadi: ${departmentName}`);
+          continue;
         }
 
         const instructor = instructorEmail
@@ -153,21 +163,32 @@ export const CoursesPage = () => {
 
         const studentCount = studentCountRaw ? Number(studentCountRaw) : null;
         if (studentCount !== null && (!Number.isInteger(studentCount) || studentCount < 0)) {
-          throw new Error(`Gecersiz ogrenci sayisi: ${studentCountRaw}`);
+          errors.push(`Gecersiz ogrenci sayisi: ${studentCountRaw}`);
+          continue;
         }
 
-        await apiService.createCourse({
-          code,
-          name,
-          term,
-          departmentId: department.id,
-          instructorId: instructor?.id ?? null,
-          studentCount: studentCount,
-        });
+        try {
+          await apiService.createCourse({
+            code,
+            name,
+            term,
+            departmentId: department.id,
+            instructorId: instructor?.id ?? null,
+            studentCount: studentCount,
+          });
+        } catch (err) {
+          const message = (err as Error).message;
+          if (!isDuplicateError(message)) {
+            errors.push(message);
+          }
+        }
       }
 
       await loadData();
       setCsvText("");
+      if (errors.length > 0) {
+        setCsvError(errors.slice(0, 5).join(" | "));
+      }
     } catch (err) {
       setCsvError((err as Error).message);
     } finally {
@@ -183,6 +204,22 @@ export const CoursesPage = () => {
     const text = await file.text();
     setCsvText(text);
   };
+
+  const filteredCourses = courses.filter((course) => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) {
+      return true;
+    }
+    return [
+      course.code,
+      course.name,
+      course.department.name,
+      course.instructor?.firstName,
+      course.instructor?.lastName,
+    ]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(query));
+  });
 
   return (
     <div className="page">
@@ -275,8 +312,18 @@ export const CoursesPage = () => {
         </div>
       </form>
 
+      <div className="search-bar">
+        <span className="search-icon">🔍</span>
+        <input
+          className="search-input"
+          placeholder="Ders, kod, bölüm veya akademisyen ara"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+        />
+      </div>
+
       <div className="list">
-        {courses.map((course) => (
+        {filteredCourses.map((course) => (
           <div key={course.id} className="list-item">
             <div>
               <strong>

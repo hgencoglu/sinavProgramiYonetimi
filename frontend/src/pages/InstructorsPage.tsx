@@ -105,6 +105,11 @@ export const InstructorsPage = () => {
     );
   };
 
+  const isDuplicateError = (message: string) => {
+    const lowered = message.toLowerCase();
+    return lowered.includes("duplicate") || lowered.includes("unique");
+  };
+
   const handleCsvImport = async () => {
     setCsvError(null);
     if (!csvText.trim()) {
@@ -120,10 +125,12 @@ export const InstructorsPage = () => {
 
     setCsvLoading(true);
     try {
+      const errors: string[] = [];
       for (const row of rows) {
         const [firstName, lastName, email, phone, departmentName] = row;
         if (!firstName || !lastName || !email || !departmentName) {
-          throw new Error("CSV alanlari eksik");
+          errors.push("CSV alanlari eksik");
+          continue;
         }
 
         const department = departments.find(
@@ -131,20 +138,31 @@ export const InstructorsPage = () => {
         );
 
         if (!department) {
-          throw new Error(`Bolum bulunamadi: ${departmentName}`);
+          errors.push(`Bolum bulunamadi: ${departmentName}`);
+          continue;
         }
 
-        await apiService.createInstructor({
-          firstName,
-          lastName,
-          email,
-          phone: phone || null,
-          departmentId: department.id,
-        });
+        try {
+          await apiService.createInstructor({
+            firstName,
+            lastName,
+            email,
+            phone: phone || null,
+            departmentId: department.id,
+          });
+        } catch (err) {
+          const message = (err as Error).message;
+          if (!isDuplicateError(message)) {
+            errors.push(message);
+          }
+        }
       }
 
       await loadData();
       setCsvText("");
+      if (errors.length > 0) {
+        setCsvError(errors.slice(0, 5).join(" | "));
+      }
     } catch (err) {
       setCsvError((err as Error).message);
     } finally {
