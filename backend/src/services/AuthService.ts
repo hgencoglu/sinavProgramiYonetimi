@@ -21,7 +21,26 @@ export class AuthService {
     // Mode'a göre provider seç
     const provider = authMode === "local" ? this.localProvider : this.ldapProvider;
     
-    const authUser = await provider.authenticate(username, password);
+    let authUser: AuthUser | undefined;
+    try {
+      authUser = await provider.authenticate(username, password);
+    } catch (err) {
+      // Provider'dan gelen hataları yukarı fırlat
+      const errorMessage = (err as Error).message;
+      // AUTH_FAILED hatası zaten doğru formatta, diğerlerini de AUTH_FAILED'e çevir
+      if (errorMessage !== "AUTH_FAILED" && !errorMessage.includes("LDAP konfigürasyonu") && !errorMessage.includes("baglanilamadi")) {
+        console.error("Authentication provider hatasi:", { errorMessage, username, authMode });
+        throw new Error("AUTH_FAILED");
+      }
+      throw err;
+    }
+
+    // authUser'ın geçerli olduğundan emin ol
+    if (!authUser || !authUser.uid || !authUser.displayName) {
+      console.error("Authentication provider gecersiz sonuc dondurdu:", { authUser, username, authMode });
+      throw new Error("AUTH_FAILED");
+    }
+
     const user = await this.userRepository.upsertFromLdap({
       ldapUid: authUser.uid,
       displayName: authUser.displayName,

@@ -203,6 +203,12 @@ button.danger {
 .draggable {
   user-select: none;
   position: relative;
+  z-index: 1;
+}
+
+.draggable.dragging {
+  z-index: 1000;
+  position: relative;
 }
 
 .draggable > div {
@@ -286,6 +292,7 @@ button.danger {
   align-items: center;
   position: relative;
   cursor: pointer;
+  z-index: 1;
 }
 
 .cell-over {

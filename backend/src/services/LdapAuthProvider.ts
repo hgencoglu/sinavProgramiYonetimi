@@ -88,6 +88,12 @@ export class LdapAuthProvider implements IAuthProvider {
         throw new Error("AUTH_FAILED");
       }
 
+      // userResult.entry kontrolü
+      if (!userResult.entry) {
+        console.error("LDAP kullanici entry bulunamadi:", { dn: userResult.dn, username });
+        throw new Error("AUTH_FAILED");
+      }
+
       const displayName =
         userResult.entry.displayName ||
         userResult.entry.cn ||

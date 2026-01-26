@@ -29,6 +29,8 @@ export const DraggableCard = ({
   const style: CSSProperties = {
     transform: CSS.Translate.toString(transform),
     opacity: isDragging ? 0.6 : 1,
+    zIndex: isDragging ? 1000 : "auto",
+    position: isDragging ? "relative" : "relative",
   };
 
   // onClick için ayrı handler - drag olmadığında çalışsın
@@ -47,7 +49,7 @@ export const DraggableCard = ({
     <div
       ref={setNodeRef}
       style={style}
-      className={`card draggable ${className ?? ""} ${isSelected ? "selected" : ""}`}
+      className={`card draggable ${isDragging ? "dragging" : ""} ${className ?? ""} ${isSelected ? "selected" : ""}`}
       {...attributes}
       onClick={handleClick}
       onContextMenu={onContextMenu}
