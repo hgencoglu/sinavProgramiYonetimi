@@ -12,10 +12,10 @@ import {
 export class ApiService {
   constructor(private client: ApiClient) {}
 
-  login(username: string, password: string) {
+  login(username: string, password: string, authMode?: "ldap" | "local") {
     return this.client.request<{ token: string }>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, authMode }),
     });
   }
 

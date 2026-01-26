@@ -6,9 +6,10 @@ export class AuthController {
   constructor(private service: AuthService) {}
 
   login = asyncHandler(async (req: Request, res: Response) => {
-    const { username, password } = req.body as {
+    const { username, password, authMode } = req.body as {
       username?: string;
       password?: string;
+      authMode?: "ldap" | "local";
     };
 
     if (!username || !password) {
@@ -17,7 +18,7 @@ export class AuthController {
     }
 
     try {
-      const result = await this.service.login(username, password);
+      const result = await this.service.login(username, password, authMode);
       res.json(result);
     } catch (err) {
       const errorMessage = (err as Error).message;

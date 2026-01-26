@@ -73,6 +73,25 @@ a {
   gap: 12px;
 }
 
+.auth-mode-selector {
+  display: flex;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.radio-label input[type="radio"] {
+  margin: 0;
+  cursor: pointer;
+}
+
 .form {
   margin-bottom: 24px;
 }

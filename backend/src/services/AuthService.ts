@@ -12,16 +12,20 @@ export interface AuthResult {
 
 export class AuthService {
   constructor(
-    private authProvider: IAuthProvider,
+    private ldapProvider: IAuthProvider,
+    private localProvider: IAuthProvider,
     private userRepository: IUserRepository
   ) {}
 
-  async login(username: string, password: string): Promise<AuthResult> {
-    const ldapUser = await this.authProvider.authenticate(username, password);
+  async login(username: string, password: string, authMode?: "ldap" | "local"): Promise<AuthResult> {
+    // Mode'a göre provider seç
+    const provider = authMode === "local" ? this.localProvider : this.ldapProvider;
+    
+    const authUser = await provider.authenticate(username, password);
     const user = await this.userRepository.upsertFromLdap({
-      ldapUid: ldapUser.uid,
-      displayName: ldapUser.displayName,
-      email: ldapUser.email ?? null,
+      ldapUid: authUser.uid,
+      displayName: authUser.displayName,
+      email: authUser.email ?? null,
     });
 
     const token = jwt.sign(
@@ -30,6 +34,6 @@ export class AuthService {
       { expiresIn: "8h" }
     );
 
-    return { token, user, ldapUser };
+    return { token, user, ldapUser: authUser };
   }
 }
