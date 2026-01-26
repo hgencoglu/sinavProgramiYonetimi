@@ -3,7 +3,7 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
-  OneToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from "typeorm";
 import { Department } from "./Department";
@@ -39,6 +39,6 @@ export class Course {
   @JoinColumn({ name: "instructor_id" })
   instructor?: Instructor | null;
 
-  @OneToOne(() => Exam, (exam) => exam.course)
-  exam?: Exam;
+  @OneToMany(() => Exam, (exam) => exam.course)
+  exams?: Exam[];
 }

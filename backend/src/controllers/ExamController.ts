@@ -20,10 +20,11 @@ export class ExamController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { courseId, slotId, roomId } = req.body as {
+    const { courseId, slotId, roomId, allocatedCount } = req.body as {
       courseId?: string;
       slotId?: string;
       roomId?: string;
+      allocatedCount?: number;
     };
 
     if (!courseId || !slotId || !roomId) {
@@ -32,7 +33,12 @@ export class ExamController {
     }
 
     try {
-      const created = await this.service.create({ courseId, slotId, roomId });
+      const created = await this.service.create({
+        courseId,
+        slotId,
+        roomId,
+        allocatedCount,
+      });
       res.status(201).json(created);
     } catch (err) {
       const errorMessage = (err as Error).message;
@@ -48,15 +54,28 @@ export class ExamController {
         });
         return;
       }
+      if (errorMessage === "COURSE_SLOT_CONFLICT") {
+        res.status(400).json({
+          message: "Ders farkli bir zaman dilimine atanmis",
+        });
+        return;
+      }
+      if (errorMessage === "ALLOCATION_EXCEEDED") {
+        res.status(400).json({
+          message: "Ogrenci sayisi bu kadar paylastirilamaz",
+        });
+        return;
+      }
       throw err;
     }
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { courseId, slotId, roomId } = req.body as {
+    const { courseId, slotId, roomId, allocatedCount } = req.body as {
       courseId?: string;
       slotId?: string;
       roomId?: string;
+      allocatedCount?: number;
     };
 
     if (!courseId || !slotId || !roomId) {
@@ -69,6 +88,7 @@ export class ExamController {
         courseId,
         slotId,
         roomId,
+        allocatedCount,
       });
       if (!updated) {
         res.status(404).json({ message: "Sinav bulunamadi" });
@@ -86,6 +106,18 @@ export class ExamController {
       if (errorMessage === "CAPACITY_EXCEEDED") {
         res.status(400).json({
           message: "Derslik kapasitesi dersi alan ogrenci sayisindan kucuk",
+        });
+        return;
+      }
+      if (errorMessage === "COURSE_SLOT_CONFLICT") {
+        res.status(400).json({
+          message: "Ders farkli bir zaman dilimine atanmis",
+        });
+        return;
+      }
+      if (errorMessage === "ALLOCATION_EXCEEDED") {
+        res.status(400).json({
+          message: "Ogrenci sayisi bu kadar paylastirilamaz",
         });
         return;
       }

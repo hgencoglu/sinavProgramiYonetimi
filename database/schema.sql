@@ -26,6 +26,7 @@ CREATE TABLE courses (
   code VARCHAR(50) NOT NULL UNIQUE,
   name VARCHAR(200) NOT NULL,
   term SMALLINT NOT NULL CHECK (term BETWEEN 1 AND 8),
+  student_count INTEGER NOT NULL DEFAULT 0,
   department_id UUID NOT NULL REFERENCES departments(id) ON DELETE RESTRICT,
   instructor_id UUID REFERENCES instructors(id) ON DELETE SET NULL
 );
@@ -39,9 +40,10 @@ CREATE TABLE exam_slots (
 
 CREATE TABLE exams (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  course_id UUID NOT NULL UNIQUE REFERENCES courses(id) ON DELETE CASCADE,
+  course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   slot_id UUID NOT NULL REFERENCES exam_slots(id) ON DELETE CASCADE,
   room_id UUID NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  allocated_count INTEGER NOT NULL CHECK (allocated_count > 0),
   UNIQUE (room_id, slot_id)
 );
 

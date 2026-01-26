@@ -38,10 +38,35 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("Gecersiz sinav bilgisi");
     }
 
-    // Derslik kontenjanı kontrolü
+    const existingSlot = await this.repository
+      .createQueryBuilder("exam")
+      .select("exam.slot_id", "slotId")
+      .where("exam.course_id = :courseId", { courseId: course.id })
+      .limit(1)
+      .getRawOne<{ slotId: string }>();
+
+    if (existingSlot && existingSlot.slotId !== input.slotId) {
+      throw new Error("COURSE_SLOT_CONFLICT");
+    }
+
     const studentCount = course.studentCount ?? 0;
-    if (studentCount > room.capacity) {
+    const allocatedCount =
+      input.allocatedCount ?? (studentCount > 0 ? studentCount : 1);
+
+    if (allocatedCount > room.capacity) {
       throw new Error("CAPACITY_EXCEEDED");
+    }
+
+    if (studentCount > 0) {
+      const allocatedSum = await this.repository
+        .createQueryBuilder("exam")
+        .select("COALESCE(SUM(exam.allocated_count), 0)", "total")
+        .where("exam.course_id = :courseId", { courseId: course.id })
+        .getRawOne<{ total: string }>();
+      const totalAllocated = Number(allocatedSum?.total ?? 0);
+      if (totalAllocated + allocatedCount > studentCount) {
+        throw new Error("ALLOCATION_EXCEEDED");
+      }
     }
 
     if (course.instructor) {
@@ -49,6 +74,7 @@ export class TypeormExamRepository implements IExamRepository {
         .createQueryBuilder("exam")
         .innerJoin("exam.course", "course")
         .where("exam.slot_id = :slotId", { slotId: input.slotId })
+        .andWhere("course.id != :courseId", { courseId: course.id })
         .andWhere("course.instructor_id = :instructorId", {
           instructorId: course.instructor.id,
         })
@@ -59,11 +85,25 @@ export class TypeormExamRepository implements IExamRepository {
       }
     }
 
-    const entity = this.repository.create({ course, slot, room });
+    const entity = this.repository.create({
+      course,
+      slot,
+      room,
+      allocatedCount,
+    });
     return this.repository.save(entity);
   }
 
   async update(id: string, input: ExamInput): Promise<Exam | null> {
+    const current = await this.repository.findOne({
+      where: { id },
+      relations: { course: true, slot: true, room: true },
+    });
+
+    if (!current) {
+      return null;
+    }
+
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
       relations: { instructor: true },
@@ -79,10 +119,36 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("Gecersiz sinav bilgisi");
     }
 
-    // Derslik kontenjanı kontrolü
+    const existingSlot = await this.repository
+      .createQueryBuilder("exam")
+      .select("exam.slot_id", "slotId")
+      .where("exam.course_id = :courseId", { courseId: course.id })
+      .andWhere("exam.id != :examId", { examId: id })
+      .limit(1)
+      .getRawOne<{ slotId: string }>();
+
+    if (existingSlot && existingSlot.slotId !== input.slotId) {
+      throw new Error("COURSE_SLOT_CONFLICT");
+    }
+
     const studentCount = course.studentCount ?? 0;
-    if (studentCount > room.capacity) {
+    const allocatedCount = input.allocatedCount ?? current.allocatedCount;
+
+    if (allocatedCount > room.capacity) {
       throw new Error("CAPACITY_EXCEEDED");
+    }
+
+    if (studentCount > 0) {
+      const allocatedSum = await this.repository
+        .createQueryBuilder("exam")
+        .select("COALESCE(SUM(exam.allocated_count), 0)", "total")
+        .where("exam.course_id = :courseId", { courseId: course.id })
+        .andWhere("exam.id != :examId", { examId: id })
+        .getRawOne<{ total: string }>();
+      const totalAllocated = Number(allocatedSum?.total ?? 0);
+      if (totalAllocated + allocatedCount > studentCount) {
+        throw new Error("ALLOCATION_EXCEEDED");
+      }
     }
 
     if (course.instructor) {
@@ -93,6 +159,7 @@ export class TypeormExamRepository implements IExamRepository {
         .andWhere("course.instructor_id = :instructorId", {
           instructorId: course.instructor.id,
         })
+        .andWhere("course.id != :courseId", { courseId: course.id })
         .andWhere("exam.id != :examId", { examId: id })
         .getOne();
 
@@ -101,10 +168,13 @@ export class TypeormExamRepository implements IExamRepository {
       }
     }
 
-    const entity = await this.repository.preload({ id, course, slot, room });
-    if (!entity) {
-      return null;
-    }
+    const entity = await this.repository.preload({
+      id,
+      course,
+      slot,
+      room,
+      allocatedCount,
+    });
     return this.repository.save(entity);
   }
 

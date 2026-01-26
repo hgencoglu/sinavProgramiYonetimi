@@ -181,7 +181,12 @@ export class ApiService {
     return this.client.request<Exam[]>("/api/exams");
   }
 
-  createExam(input: { courseId: string; slotId: string; roomId: string }) {
+  createExam(input: {
+    courseId: string;
+    slotId: string;
+    roomId: string;
+    allocatedCount?: number;
+  }) {
     return this.client.request<Exam>("/api/exams", {
       method: "POST",
       body: JSON.stringify(input),
@@ -190,7 +195,7 @@ export class ApiService {
 
   updateExam(
     id: string,
-    input: { courseId: string; slotId: string; roomId: string }
+    input: { courseId: string; slotId: string; roomId: string; allocatedCount?: number }
   ) {
     return this.client.request<Exam>(`/api/exams/${id}`, {
       method: "PUT",

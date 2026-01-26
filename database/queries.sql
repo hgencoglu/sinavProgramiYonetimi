@@ -41,16 +41,17 @@ ORDER BY courses.code;
 
 SELECT * FROM courses WHERE id = $1;
 
-INSERT INTO courses (code, name, term, department_id, instructor_id)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO courses (code, name, term, student_count, department_id, instructor_id)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 UPDATE courses
 SET code = $2,
     name = $3,
     term = $4,
-    department_id = $5,
-    instructor_id = $6
+    student_count = $5,
+    department_id = $6,
+    instructor_id = $7
 WHERE id = $1
 RETURNING *;
 
@@ -69,25 +70,27 @@ SELECT
   courses.code AS course_code,
   courses.name AS course_name,
   rooms.name AS room_name,
-  exam_slots.date,
+  exam_slots.day_of_week,
   exam_slots.start_time,
-  exam_slots.end_time
+  exam_slots.end_time,
+  exams.allocated_count
 FROM exams
 JOIN courses ON courses.id = exams.course_id
 JOIN rooms ON rooms.id = exams.room_id
 JOIN exam_slots ON exam_slots.id = exams.slot_id
-ORDER BY exam_slots.date, exam_slots.start_time, rooms.name;
+ORDER BY exam_slots.day_of_week, exam_slots.start_time, rooms.name;
 
 SELECT * FROM exams WHERE id = $1;
 
-INSERT INTO exams (course_id, slot_id, room_id)
-VALUES ($1, $2, $3)
+INSERT INTO exams (course_id, slot_id, room_id, allocated_count)
+VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 UPDATE exams
 SET course_id = $2,
     slot_id = $3,
-    room_id = $4
+    room_id = $4,
+    allocated_count = $5
 WHERE id = $1
 RETURNING *;
 

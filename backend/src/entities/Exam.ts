@@ -1,8 +1,8 @@
 import {
+  Column,
   Entity,
   JoinColumn,
   ManyToOne,
-  OneToOne,
   PrimaryGeneratedColumn,
 } from "typeorm";
 import { Course } from "./Course";
@@ -14,7 +14,7 @@ export class Exam {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @OneToOne(() => Course, (course) => course.exam, { nullable: false })
+  @ManyToOne(() => Course, (course) => course.exams, { nullable: false })
   @JoinColumn({ name: "course_id" })
   course!: Course;
 
@@ -25,4 +25,7 @@ export class Exam {
   @ManyToOne(() => Room, (room) => room.exams, { nullable: false })
   @JoinColumn({ name: "room_id" })
   room!: Room;
+
+  @Column({ type: "int", name: "allocated_count" })
+  allocatedCount!: number;
 }

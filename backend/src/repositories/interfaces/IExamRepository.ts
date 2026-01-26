@@ -4,6 +4,7 @@ export interface ExamInput {
   courseId: string;
   slotId: string;
   roomId: string;
+  allocatedCount?: number;
 }
 
 export interface IExamRepository {

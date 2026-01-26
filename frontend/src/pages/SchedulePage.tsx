@@ -13,6 +13,7 @@ export const SchedulePage = () => {
   const [exams, setExams] = useState<Exam[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
+  const [selectedTerm, setSelectedTerm] = useState<string>("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [selectedExamId, setSelectedExamId] = useState<string | null>(null);
@@ -92,19 +93,131 @@ export const SchedulePage = () => {
   }, [exams, filteredSlots, filteredRooms]);
 
   const unscheduledCourses = useMemo(() => {
-    const scheduled = new Set(exams.map((exam) => exam.course.id));
-    const filtered = courses.filter((course) => !scheduled.has(course.id));
-    if (!selectedDepartmentId) {
-      return filtered;
-    }
-    return filtered.filter((course) => course.department.id === selectedDepartmentId);
-  }, [courses, exams, selectedDepartmentId]);
+    const allocatedByCourse = exams.reduce<Record<string, number>>((acc, exam) => {
+      acc[exam.course.id] = (acc[exam.course.id] ?? 0) + (exam.allocatedCount ?? 0);
+      return acc;
+    }, {});
+    const filtered = courses.filter((course) => {
+      const totalStudents = course.studentCount ?? 0;
+      const allocated = allocatedByCourse[course.id] ?? 0;
+      if (totalStudents > 0) {
+        return allocated < totalStudents;
+      }
+      return allocated === 0;
+    });
+    return filtered.filter((course) => {
+      if (selectedDepartmentId && course.department.id !== selectedDepartmentId) {
+        return false;
+      }
+      if (selectedTerm && course.term !== Number(selectedTerm)) {
+        return false;
+      }
+      return true;
+    });
+  }, [courses, exams, selectedDepartmentId, selectedTerm]);
 
 
   const handleDropCourse = async (courseId: string, slotId: string, roomId: string) => {
     setError(null);
     try {
-      await apiService.createExam({ courseId, slotId, roomId });
+      const course = courses.find((item) => item.id === courseId);
+      const room = rooms.find((item) => item.id === roomId);
+      if (!course || !room) {
+        return;
+      }
+
+      const courseExams = exams.filter((exam) => exam.course.id === courseId);
+      const existingSlot = courseExams[0]?.slot.id;
+      if (existingSlot && existingSlot !== slotId) {
+        setError("Ders farkli bir zaman dilimine atanmis");
+        return;
+      }
+
+      const totalStudents = course.studentCount ?? 0;
+      const allocatedTotal = courseExams.reduce(
+        (sum, exam) => sum + (exam.allocatedCount ?? 0),
+        0
+      );
+      const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
+      if (totalStudents > 0 && remaining <= 0) {
+        setError("Ders zaten yerlestirilmis");
+        return;
+      }
+
+      if (totalStudents > 0 && room.capacity < remaining) {
+        const availableRooms = rooms.filter((candidate) => {
+          const occupied = exams.some(
+            (exam) => exam.slot.id === slotId && exam.room.id === candidate.id
+          );
+          return !occupied;
+        });
+
+        const sortedRooms = [
+          room,
+          ...availableRooms.filter((candidate) => candidate.id !== room.id),
+        ].sort((a, b) => b.capacity - a.capacity);
+
+        const minCount = (() => {
+          let count = 0;
+          let left = remaining;
+          for (const candidate of sortedRooms) {
+            count += 1;
+            left -= candidate.capacity;
+            if (left <= 0) {
+              return count;
+            }
+          }
+          return Infinity;
+        })();
+
+        if (!Number.isFinite(minCount)) {
+          setError("Yeterli derslik kapasitesi bulunamadi");
+          return;
+        }
+
+        const approved = confirm(
+          "Derslik kapasitesi yetersiz. Dersi bolmek ister misiniz?"
+        );
+        if (!approved) {
+          return;
+        }
+
+        const requested = prompt(
+          `Kac derslige bolmek istiyorsunuz? (Min ${minCount})`
+        );
+        if (requested === null) {
+          return;
+        }
+        const requestedCount = requested ? Number(requested) : minCount;
+        if (!Number.isFinite(requestedCount) || requestedCount < minCount) {
+          setError("Secilen derslik sayisi yeterli degil");
+          return;
+        }
+
+        const selectedRooms = sortedRooms.slice(0, Math.min(requestedCount, sortedRooms.length));
+        if (selectedRooms.length < requestedCount) {
+          setError("Yeterli bos derslik yok");
+          return;
+        }
+
+        let left = remaining;
+        for (const candidate of selectedRooms) {
+          if (left <= 0) {
+            break;
+          }
+          const allocated = Math.min(candidate.capacity, left);
+          await apiService.createExam({
+            courseId,
+            slotId,
+            roomId: candidate.id,
+            allocatedCount: allocated,
+          });
+          left -= allocated;
+        }
+      } else {
+        const allocatedCount = totalStudents > 0 ? remaining : undefined;
+        await apiService.createExam({ courseId, slotId, roomId, allocatedCount });
+      }
       await loadData();
     } catch (err) {
       setError((err as Error).message);
@@ -122,6 +235,7 @@ export const SchedulePage = () => {
         courseId: exam.course.id,
         slotId,
         roomId,
+        allocatedCount: exam.allocatedCount,
       });
       await loadData();
     } catch (err) {
@@ -266,6 +380,20 @@ export const SchedulePage = () => {
                 {departments.map((department) => (
                   <option key={department.id} value={department.id}>
                     {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Dönem
+              <select
+                value={selectedTerm}
+                onChange={(event) => setSelectedTerm(event.target.value)}
+              >
+                <option value="">Tüm Dönemler</option>
+                {Array.from({ length: 8 }, (_, index) => index + 1).map((term) => (
+                  <option key={term} value={term}>
+                    {term}
                   </option>
                 ))}
               </select>

@@ -41,6 +41,7 @@ export interface Exam {
   course: Course;
   room: Room;
   slot: ExamSlot;
+  allocatedCount: number;
 }
 
 export interface AuthResponse {
