@@ -269,12 +269,17 @@ button.danger {
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
   padding: 6px;
   z-index: 999;
+  display: grid;
+  gap: 4px;
+  min-width: 180px;
 }
 
 .context-menu button {
   background: transparent;
   color: #111827;
   padding: 6px 10px;
+  text-align: left;
+  width: 100%;
 }
 
 .context-menu button:hover {
