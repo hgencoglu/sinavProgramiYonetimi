@@ -17,8 +17,8 @@ export const CoursesPage = () => {
     name: "",
     term: 1,
     departmentId: "",
+    departmentIds: [] as string[],
     instructorId: "",
-    studentCount: 0,
   });
 
   const loadData = async () => {
@@ -38,7 +38,14 @@ export const CoursesPage = () => {
 
   const resetForm = () => {
     setSelectedId(null);
-    setForm({ code: "", name: "", term: 1, departmentId: "", instructorId: "", studentCount: 0 });
+    setForm({
+      code: "",
+      name: "",
+      term: 1,
+      departmentId: "",
+      departmentIds: [],
+      instructorId: "",
+    });
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -46,22 +53,26 @@ export const CoursesPage = () => {
     setError(null);
     try {
       if (selectedId) {
+        const departmentIds =
+          form.departmentIds.length > 0 ? form.departmentIds : [form.departmentId];
         await apiService.updateCourse(selectedId, {
           code: form.code,
           name: form.name,
           term: form.term,
           departmentId: form.departmentId,
+          departmentIds,
           instructorId: form.instructorId || null,
-          studentCount: form.studentCount || null,
         });
       } else {
+        const departmentIds =
+          form.departmentIds.length > 0 ? form.departmentIds : [form.departmentId];
         await apiService.createCourse({
           code: form.code,
           name: form.name,
           term: form.term,
           departmentId: form.departmentId,
+          departmentIds,
           instructorId: form.instructorId || null,
-          studentCount: form.studentCount || null,
         });
       }
       await loadData();
@@ -78,8 +89,27 @@ export const CoursesPage = () => {
       name: course.name,
       term: course.term,
       departmentId: course.department.id,
+      departmentIds:
+        course.departments && course.departments.length > 0
+          ? course.departments.map((dept) => dept.id)
+          : [course.department.id],
       instructorId: course.instructor?.id ?? "",
-      studentCount: course.studentCount ?? 0,
+    });
+  };
+
+  const toggleDepartment = (departmentId: string) => {
+    setForm((prev) => {
+      const exists = prev.departmentIds.includes(departmentId);
+      const departmentIds = exists
+        ? prev.departmentIds.filter((id) => id !== departmentId)
+        : [...prev.departmentIds, departmentId];
+      const primaryDepartmentId =
+        departmentIds.length > 0 ? departmentIds[0] : prev.departmentId;
+      return {
+        ...prev,
+        departmentIds,
+        departmentId: primaryDepartmentId || "",
+      };
     });
   };
 
@@ -134,7 +164,7 @@ export const CoursesPage = () => {
     try {
       const errors: string[] = [];
       for (const row of rows) {
-        const [code, name, termRaw, departmentName, instructorEmail, studentCountRaw] = row;
+        const [code, name, termRaw, departmentName, instructorEmail] = row;
         if (!code || !name || !termRaw || !departmentName) {
           errors.push("CSV alanlari eksik");
           continue;
@@ -161,12 +191,6 @@ export const CoursesPage = () => {
             )
           : null;
 
-        const studentCount = studentCountRaw ? Number(studentCountRaw) : null;
-        if (studentCount !== null && (!Number.isInteger(studentCount) || studentCount < 0)) {
-          errors.push(`Gecersiz ogrenci sayisi: ${studentCountRaw}`);
-          continue;
-        }
-
         try {
           await apiService.createCourse({
             code,
@@ -174,7 +198,6 @@ export const CoursesPage = () => {
             term,
             departmentId: department.id,
             instructorId: instructor?.id ?? null,
-            studentCount: studentCount,
           });
         } catch (err) {
           const message = (err as Error).message;
@@ -263,7 +286,13 @@ export const CoursesPage = () => {
             <select
               value={form.departmentId}
               onChange={(event) =>
-                setForm({ ...form, departmentId: event.target.value })
+                setForm((prev) => {
+                  const departmentId = event.target.value;
+                  const departmentIds = prev.departmentIds.includes(departmentId)
+                    ? prev.departmentIds
+                    : [...prev.departmentIds, departmentId].filter(Boolean);
+                  return { ...prev, departmentId, departmentIds };
+                })
               }
               required
             >
@@ -274,6 +303,21 @@ export const CoursesPage = () => {
                 </option>
               ))}
             </select>
+          </label>
+          <label>
+            Bölümler
+            <div className="checkbox-list">
+              {departments.map((department) => (
+                <label key={department.id} className="checkbox-item">
+                  <input
+                    type="checkbox"
+                    checked={form.departmentIds.includes(department.id)}
+                    onChange={() => toggleDepartment(department.id)}
+                  />
+                  <span>{department.name}</span>
+                </label>
+              ))}
+            </div>
           </label>
           <label>
             Akademisyen
@@ -290,17 +334,6 @@ export const CoursesPage = () => {
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            Öğrenci Sayısı
-            <input
-              type="number"
-              min={0}
-              value={form.studentCount}
-              onChange={(event) =>
-                setForm({ ...form, studentCount: Number(event.target.value) })
-              }
-            />
           </label>
         </div>
         {error && <div className="error">{error}</div>}
@@ -334,9 +367,6 @@ export const CoursesPage = () => {
                 {course.instructor
                   ? `${course.instructor.firstName} ${course.instructor.lastName}`
                   : "Akademisyen yok"}
-                {course.studentCount !== null && course.studentCount !== undefined && (
-                  <> | {course.studentCount} öğrenci</>
-                )}
               </div>
             </div>
             <div className="actions">
@@ -354,7 +384,7 @@ export const CoursesPage = () => {
       <div className="card form">
         <h3>CSV ile Toplu Ders Ekleme</h3>
         <p className="muted">
-          Ornek baslik: code,name,term,departmentName,instructorEmail,studentCount (Email ve öğrenci sayısı opsiyonel)
+          Ornek baslik: code,name,term,departmentName,instructorEmail (Email opsiyonel)
         </p>
         <input type="file" accept=".csv,text/csv" onChange={handleCsvFile} />
         <textarea

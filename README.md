@@ -43,11 +43,17 @@ Migration dosyaları `database/migrations/` klasöründedir. Yeni migration'lar�
 ```sql
 -- PostgreSQL'de migration dosyasını çalıştırın
 \i database/migrations/001_add_student_count_to_courses.sql
+\i database/migrations/002_exam_split_allocations.sql
+\i database/migrations/003_add_room_type.sql
+\i database/migrations/004_exam_settings.sql
 ```
 
 veya psql ile:
 ```bash
 psql -U postgres -d sinav_programi -f database/migrations/001_add_student_count_to_courses.sql
+psql -U postgres -d sinav_programi -f database/migrations/002_exam_split_allocations.sql
+psql -U postgres -d sinav_programi -f database/migrations/003_add_room_type.sql
+psql -U postgres -d sinav_programi -f database/migrations/004_exam_settings.sql
 ```
 
 ## Özellikler

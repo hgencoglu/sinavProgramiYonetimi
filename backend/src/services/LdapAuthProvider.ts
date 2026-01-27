@@ -4,6 +4,9 @@ import { AuthUser, IAuthProvider } from "./IAuthProvider";
 
 export class LdapAuthProvider implements IAuthProvider {
   async authenticate(username: string, password: string): Promise<AuthUser> {
+    const normalizedUsername = username.includes("@")
+      ? username.split("@")[0]
+      : username;
     // LDAP konfigürasyon kontrolü
     if (!env.ldap.url || !env.ldap.bindDn || !env.ldap.baseDn || !env.ldap.userFilter) {
       console.error("LDAP konfigürasyonu eksik:", {
@@ -34,7 +37,7 @@ export class LdapAuthProvider implements IAuthProvider {
 
     const searchUser = () =>
       new Promise<{ dn: string; entry: Record<string, string> }>((resolve, reject) => {
-        const filter = env.ldap.userFilter.replace("{{username}}", username);
+        const filter = env.ldap.userFilter.replace("{{username}}", normalizedUsername);
         client.search(
           env.ldap.baseDn,
           { scope: "sub", filter },
@@ -128,7 +131,7 @@ export class LdapAuthProvider implements IAuthProvider {
       if (!userResult || !userResult.entry || Object.keys(userResult.entry).length === 0) {
         console.error("LDAP kullanici entry bulunamadi veya bos:", { 
           dn: userResult?.dn, 
-          username,
+          username: normalizedUsername,
           entry: userResult?.entry,
           entryKeys: userResult?.entry ? Object.keys(userResult.entry) : [],
           userResultType: typeof userResult,
@@ -140,7 +143,8 @@ export class LdapAuthProvider implements IAuthProvider {
       // Debug: entry içeriğini logla
       console.log("LDAP kullanici entry bulundu:", {
         dn: userResult.dn,
-        username,
+        username: normalizedUsername,
+        username: normalizedUsername,
         entryKeys: Object.keys(userResult.entry),
         sampleEntry: Object.fromEntries(Object.entries(userResult.entry).slice(0, 5)) // İlk 5 key'i göster
       });
@@ -149,10 +153,10 @@ export class LdapAuthProvider implements IAuthProvider {
         userResult.entry.displayName ||
         userResult.entry.cn ||
         userResult.entry.uid ||
-        username;
+        normalizedUsername;
 
       return {
-        uid: userResult.entry.uid || username,
+        uid: userResult.entry.uid || normalizedUsername,
         displayName,
         email: userResult.entry.mail || null,
       };
@@ -167,7 +171,7 @@ export class LdapAuthProvider implements IAuthProvider {
       // Diğer LDAP hatalarını logla ama güvenlik için genel mesaj döndür
       console.error("LDAP authentication hatasi:", {
         message: errorMessage,
-        username: username,
+        username: normalizedUsername,
       });
       throw new Error("AUTH_FAILED");
     } finally {

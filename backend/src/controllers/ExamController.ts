@@ -72,6 +72,12 @@ export class ExamController {
         });
         return;
       }
+      if (errorMessage === "ROOM_TYPE_MISMATCH") {
+        res.status(400).json({
+          message: "Bu ders icin gerekli derslik turu uygun degil",
+        });
+        return;
+      }
       throw err;
     }
   });
@@ -130,6 +136,12 @@ export class ExamController {
       if (errorMessage === "ALLOCATION_EXCEEDED") {
         res.status(400).json({
           message: "Ogrenci sayisi bu kadar paylastirilamaz",
+        });
+        return;
+      }
+      if (errorMessage === "ROOM_TYPE_MISMATCH") {
+        res.status(400).json({
+          message: "Bu ders icin gerekli derslik turu uygun degil",
         });
         return;
       }

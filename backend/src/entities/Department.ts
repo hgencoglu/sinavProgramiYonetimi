@@ -1,4 +1,4 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, ManyToMany, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 import { Course } from "./Course";
 import { Instructor } from "./Instructor";
 
@@ -12,6 +12,9 @@ export class Department {
 
   @OneToMany(() => Course, (course) => course.department)
   courses!: Course[];
+
+  @ManyToMany(() => Course, (course) => course.departments)
+  multiCourses?: Course[];
 
   @OneToMany(() => Instructor, (instructor) => instructor.department)
   instructors!: Instructor[];

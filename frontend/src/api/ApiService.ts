@@ -4,6 +4,7 @@ import {
   Course,
   Department,
   Exam,
+  ExamSetting,
   ExamSlot,
   Instructor,
   Room,
@@ -91,8 +92,8 @@ export class ApiService {
     name: string;
     term: number;
     departmentId: string;
+    departmentIds?: string[];
     instructorId?: string | null;
-    studentCount?: number | null;
   }) {
     return this.client.request<Course>("/api/courses", {
       method: "POST",
@@ -107,8 +108,8 @@ export class ApiService {
       name: string;
       term: number;
       departmentId: string;
+      departmentIds?: string[];
       instructorId?: string | null;
-      studentCount?: number | null;
     }
   ) {
     return this.client.request<Course>(`/api/courses/${id}`, {
@@ -189,6 +190,22 @@ export class ApiService {
 
   listExams() {
     return this.client.request<Exam[]>("/api/exams");
+  }
+
+  listExamSettings() {
+    return this.client.request<ExamSetting[]>("/api/exam-settings");
+  }
+
+  upsertExamSetting(input: {
+    courseId: string;
+    durationMinutes: number;
+    requiredRoomType?: string | null;
+    studentCount: number;
+  }) {
+    return this.client.request<ExamSetting>("/api/exam-settings", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
   }
 
   createExam(input: {

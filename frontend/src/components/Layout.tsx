@@ -16,6 +16,7 @@ export const Layout = () => {
         <nav className="nav">
           <NavLink to="/schedule">Program</NavLink>
           <NavLink to="/courses">Dersler</NavLink>
+          <NavLink to="/exam-settings">Sınav Ayarları</NavLink>
           <NavLink to="/rooms">Derslikler</NavLink>
           <NavLink to="/instructors">Akademisyenler</NavLink>
         </nav>

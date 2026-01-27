@@ -41,21 +41,36 @@ ORDER BY courses.code;
 
 SELECT * FROM courses WHERE id = $1;
 
-INSERT INTO courses (code, name, term, student_count, department_id, instructor_id)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO courses (code, name, term, department_id, instructor_id)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 UPDATE courses
 SET code = $2,
     name = $3,
     term = $4,
-    student_count = $5,
-    department_id = $6,
-    instructor_id = $7
+    department_id = $5,
+    instructor_id = $6
 WHERE id = $1
 RETURNING *;
 
 DELETE FROM courses WHERE id = $1;
+
+-- Course-Departments (many-to-many)
+SELECT * FROM course_departments WHERE course_id = $1;
+INSERT INTO course_departments (course_id, department_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+DELETE FROM course_departments WHERE course_id = $1;
+
+-- Exam settings
+SELECT * FROM exam_settings ORDER BY course_id;
+SELECT * FROM exam_settings WHERE course_id = $1;
+INSERT INTO exam_settings (course_id, duration_minutes, required_room_type, student_count)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (course_id) DO UPDATE SET
+  duration_minutes = EXCLUDED.duration_minutes,
+  required_room_type = EXCLUDED.required_room_type,
+  student_count = EXCLUDED.student_count
+RETURNING *;
 
 -- Exam slots
 SELECT * FROM exam_slots ORDER BY day_of_week, start_time;

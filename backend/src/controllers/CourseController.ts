@@ -20,13 +20,14 @@ export class CourseController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { code, name, term, departmentId, instructorId, studentCount } = req.body as {
+    const { code, name, term, departmentId, departmentIds, instructorId } =
+      req.body as {
       code?: string;
       name?: string;
       term?: number;
       departmentId?: string;
+      departmentIds?: string[];
       instructorId?: string | null;
-      studentCount?: number | null;
     };
 
     if (!code || !name || !departmentId || typeof term !== "number") {
@@ -39,20 +40,21 @@ export class CourseController {
       name,
       term,
       departmentId,
+      departmentIds,
       instructorId: instructorId ?? null,
-      studentCount: studentCount ?? null,
     });
     res.status(201).json(created);
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { code, name, term, departmentId, instructorId, studentCount } = req.body as {
+    const { code, name, term, departmentId, departmentIds, instructorId } =
+      req.body as {
       code?: string;
       name?: string;
       term?: number;
       departmentId?: string;
+      departmentIds?: string[];
       instructorId?: string | null;
-      studentCount?: number | null;
     };
 
     if (!code || !name || !departmentId || typeof term !== "number") {
@@ -65,8 +67,8 @@ export class CourseController {
       name,
       term,
       departmentId,
+      departmentIds,
       instructorId: instructorId ?? null,
-      studentCount: studentCount ?? null,
     });
     if (!updated) {
       res.status(404).json({ message: "Ders bulunamadi" });

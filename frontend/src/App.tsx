@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { getToken } from "./api/auth";
 import { Layout } from "./components/Layout";
 import { CoursesPage } from "./pages/CoursesPage";
+import { ExamSettingsPage } from "./pages/ExamSettingsPage";
 import { InstructorsPage } from "./pages/InstructorsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RoomsPage } from "./pages/RoomsPage";
@@ -30,6 +31,7 @@ export default function App() {
         <Route index element={<Navigate to="/schedule" replace />} />
         <Route path="schedule" element={<SchedulePage />} />
         <Route path="courses" element={<CoursesPage />} />
+        <Route path="exam-settings" element={<ExamSettingsPage />} />
         <Route path="rooms" element={<RoomsPage />} />
         <Route path="instructors" element={<InstructorsPage />} />
       </Route>

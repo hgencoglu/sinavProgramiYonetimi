@@ -10,7 +10,7 @@ export class TypeormExamRepository implements IExamRepository {
 
   async findAll(): Promise<Exam[]> {
     return this.repository.find({
-      relations: { course: true, slot: true, room: true },
+      relations: { course: { examSetting: true }, slot: true, room: true },
       order: { slot: { dayOfWeek: "ASC", startTime: "ASC" } },
     });
   }
@@ -18,14 +18,14 @@ export class TypeormExamRepository implements IExamRepository {
   async findById(id: string): Promise<Exam | null> {
     return this.repository.findOne({
       where: { id },
-      relations: { course: true, slot: true, room: true },
+      relations: { course: { examSetting: true }, slot: true, room: true },
     });
   }
 
   async create(input: ExamInput): Promise<{ exam: Exam; warning?: string }> {
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
-      relations: { instructor: true, department: true },
+      relations: { instructor: true, department: true, examSetting: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -64,9 +64,14 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("TERM_SLOT_CONFLICT");
     }
 
-    const studentCount = course.studentCount ?? 0;
+    const studentCount = course.examSetting?.studentCount ?? 0;
     const allocatedCount =
       input.allocatedCount ?? (studentCount > 0 ? studentCount : 1);
+
+    const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
+    if (requiredRoomType && room.roomType !== requiredRoomType) {
+      throw new Error("ROOM_TYPE_MISMATCH");
+    }
 
     if (allocatedCount > room.capacity) {
       throw new Error("CAPACITY_EXCEEDED");
@@ -120,7 +125,7 @@ export class TypeormExamRepository implements IExamRepository {
   async update(id: string, input: ExamInput): Promise<{ exam: Exam; warning?: string } | null> {
     const current = await this.repository.findOne({
       where: { id },
-      relations: { course: true, slot: true, room: true },
+      relations: { course: { examSetting: true }, slot: true, room: true },
     });
 
     if (!current) {
@@ -129,7 +134,7 @@ export class TypeormExamRepository implements IExamRepository {
 
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
-      relations: { instructor: true, department: true },
+      relations: { instructor: true, department: true, examSetting: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -170,8 +175,13 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("TERM_SLOT_CONFLICT");
     }
 
-    const studentCount = course.studentCount ?? 0;
+    const studentCount = course.examSetting?.studentCount ?? 0;
     const allocatedCount = input.allocatedCount ?? current.allocatedCount;
+
+    const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
+    if (requiredRoomType && room.roomType !== requiredRoomType) {
+      throw new Error("ROOM_TYPE_MISMATCH");
+    }
 
     if (allocatedCount > room.capacity) {
       throw new Error("CAPACITY_EXCEEDED");

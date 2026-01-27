@@ -102,7 +102,7 @@ export const SchedulePage = () => {
       return acc;
     }, {});
     const filtered = courses.filter((course) => {
-      const totalStudents = course.studentCount ?? 0;
+      const totalStudents = course.examSetting?.studentCount ?? 0;
       const allocated = allocatedByCourse[course.id] ?? 0;
       if (totalStudents > 0) {
         return allocated < totalStudents;
@@ -131,6 +131,12 @@ export const SchedulePage = () => {
         return;
       }
 
+      const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
+      if (requiredRoomType && room.roomType !== requiredRoomType) {
+        setError("Bu ders icin gerekli derslik turu uygun degil");
+        return;
+      }
+
       const courseExams = exams.filter((exam) => exam.course.id === courseId);
       const existingSlot = courseExams[0]?.slot.id;
       if (existingSlot && existingSlot !== slotId) {
@@ -138,7 +144,7 @@ export const SchedulePage = () => {
         return;
       }
 
-      const totalStudents = course.studentCount ?? 0;
+      const totalStudents = course.examSetting?.studentCount ?? 0;
       const allocatedTotal = courseExams.reduce(
         (sum, exam) => sum + (exam.allocatedCount ?? 0),
         0
@@ -154,7 +160,13 @@ export const SchedulePage = () => {
           const occupied = exams.some(
             (exam) => exam.slot.id === slotId && exam.room.id === candidate.id
           );
-          return !occupied;
+          if (occupied) {
+            return false;
+          }
+          if (requiredRoomType && candidate.roomType !== requiredRoomType) {
+            return false;
+          }
+          return true;
         });
 
         const sortedRooms = [
@@ -199,7 +211,10 @@ export const SchedulePage = () => {
           return;
         }
 
-        const selectedRooms = sortedRooms.slice(0, Math.min(requestedCount, sortedRooms.length));
+        const selectedRooms = sortedRooms.slice(
+          0,
+          Math.min(requestedCount, sortedRooms.length)
+        );
         if (selectedRooms.length < requestedCount) {
           setError("Yeterli bos derslik yok");
           return;
@@ -356,7 +371,11 @@ export const SchedulePage = () => {
   };
 
   const getAvailableRoomsForExam = (exam: Exam) => {
+    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
     return rooms.filter((room) => {
+      if (requiredRoomType && room.roomType !== requiredRoomType) {
+        return false;
+      }
       if (room.id === exam.room.id) {
         return true;
       }
@@ -475,7 +494,9 @@ export const SchedulePage = () => {
                   key={course.id}
                   id={`course:${course.id}`}
                   label={`${course.code} - ${course.name}${
-                    course.studentCount ? ` (${course.studentCount})` : ""
+                    course.examSetting?.studentCount
+                      ? ` (${course.examSetting.studentCount})`
+                      : ""
                   }`}
                   data={{ type: "course", courseId: course.id }}
                   isSelected={selectedCourseId === course.id}

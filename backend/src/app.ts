@@ -8,6 +8,7 @@ import { courseRouter } from "./routes/courseRoutes";
 import { roomRouter } from "./routes/roomRoutes";
 import { examSlotRouter } from "./routes/examSlotRoutes";
 import { examRouter } from "./routes/examRoutes";
+import { examSettingRouter } from "./routes/examSettingRoutes";
 import { authMiddleware } from "./middleware/auth";
 import { errorHandler } from "./middleware/errorHandler";
 
@@ -27,6 +28,7 @@ app.use("/api/courses", authMiddleware, courseRouter);
 app.use("/api/rooms", authMiddleware, roomRouter);
 app.use("/api/exam-slots", authMiddleware, examSlotRouter);
 app.use("/api/exams", authMiddleware, examRouter);
+app.use("/api/exam-settings", authMiddleware, examSettingRouter);
 
 app.use(errorHandler);
 

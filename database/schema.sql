@@ -27,9 +27,22 @@ CREATE TABLE courses (
   code VARCHAR(50) NOT NULL UNIQUE,
   name VARCHAR(200) NOT NULL,
   term SMALLINT NOT NULL CHECK (term BETWEEN 1 AND 8),
-  student_count INTEGER NOT NULL DEFAULT 0,
   department_id UUID NOT NULL REFERENCES departments(id) ON DELETE RESTRICT,
   instructor_id UUID REFERENCES instructors(id) ON DELETE SET NULL
+);
+
+CREATE TABLE exam_settings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  course_id UUID NOT NULL UNIQUE REFERENCES courses(id) ON DELETE CASCADE,
+  duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
+  required_room_type VARCHAR(50),
+  student_count INTEGER NOT NULL DEFAULT 0 CHECK (student_count >= 0)
+);
+
+CREATE TABLE course_departments (
+  course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  PRIMARY KEY (course_id, department_id)
 );
 
 CREATE TABLE exam_slots (
@@ -67,10 +80,14 @@ CREATE TABLE local_users (
 
 INSERT INTO departments (name)
 VALUES
-  ('Bilgisayar Muhendisligi'),
-  ('Elektrik Elektronik Muhendisligi'),
-  ('Endustri Muhendisligi'),
-  ('Yazilim Muhendisligi');
+  ('Bilgisayar Mühendisliği'),
+  ('Elektrik-Elektronik Mühendisliği'),
+  ('Endüstri Mühendisliği'),
+  ('Gıda Mühendisliği'),
+  ('İç Mimarlık'),
+  ('Mimarlık'),
+  ('Moleküler Biyoloji ve Genetik'),
+  ('Yazılım Mühendisliği');
 
 INSERT INTO local_users (username, password_hash, role)
 VALUES (

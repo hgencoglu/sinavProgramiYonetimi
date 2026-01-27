@@ -17,9 +17,10 @@ export interface Course {
   code: string;
   name: string;
   term: number;
-  studentCount?: number | null;
   department: Department;
+  departments?: Department[];
   instructor?: Instructor | null;
+  examSetting?: ExamSetting | null;
 }
 
 export interface Room {
@@ -43,6 +44,15 @@ export interface Exam {
   room: Room;
   slot: ExamSlot;
   allocatedCount: number;
+}
+
+export interface ExamSetting {
+  id: string;
+  courseId: string;
+  course?: Course;
+  durationMinutes: number;
+  requiredRoomType?: string | null;
+  studentCount: number;
 }
 
 export interface AuthResponse {
