@@ -22,6 +22,10 @@ export const SchedulePage = () => {
     x: number;
     y: number;
   } | null>(null);
+  const [moveDialog, setMoveDialog] = useState<{
+    examId: string;
+    roomId: string;
+  } | null>(null);
 
   const loadData = async () => {
     const [courseData, departmentData, roomData, slotData, examData] = await Promise.all([
@@ -351,6 +355,49 @@ export const SchedulePage = () => {
     setContextMenu({ examId, x: event.clientX, y: event.clientY });
   };
 
+  const getAvailableRoomsForExam = (exam: Exam) => {
+    return rooms.filter((room) => {
+      if (room.id === exam.room.id) {
+        return true;
+      }
+      const occupied = exams.some(
+        (item) => item.slot.id === exam.slot.id && item.room.id === room.id
+      );
+      if (occupied) {
+        return false;
+      }
+      return room.capacity >= exam.allocatedCount;
+    });
+  };
+
+  const handleMoveExam = async () => {
+    if (!moveDialog) {
+      return;
+    }
+    const exam = exams.find((item) => item.id === moveDialog.examId);
+    if (!exam) {
+      setMoveDialog(null);
+      return;
+    }
+    setError(null);
+    try {
+      const response = await apiService.updateExam(exam.id, {
+        courseId: exam.course.id,
+        slotId: exam.slot.id,
+        roomId: moveDialog.roomId,
+        allocatedCount: exam.allocatedCount,
+      });
+      if (response.warning) {
+        setError(response.warning);
+        alert(response.warning);
+      }
+      await loadData();
+      setMoveDialog(null);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   useEffect(() => {
     const closeMenu = () => setContextMenu(null);
     const handleEscape = (event: KeyboardEvent) => {
@@ -494,8 +541,64 @@ export const SchedulePage = () => {
             >
               Programdan Kaldır
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoveDialog({ examId: contextMenu.examId, roomId: "" });
+                setContextMenu(null);
+              }}
+            >
+              Başka Dersliğe Taşı
+            </button>
           </div>
         )}
+
+        {moveDialog && (() => {
+          const exam = exams.find((item) => item.id === moveDialog.examId);
+          if (!exam) {
+            return null;
+          }
+          const availableRooms = getAvailableRoomsForExam(exam);
+          return (
+            <div className="modal-backdrop">
+              <div className="modal card">
+                <h3>Derslik Seç</h3>
+                <p className="muted">
+                  Aynı gün ve saatte boş ve kapasitesi uygun derslikler listelenir.
+                </p>
+                <select
+                  value={moveDialog.roomId}
+                  onChange={(event) =>
+                    setMoveDialog({ ...moveDialog, roomId: event.target.value })
+                  }
+                >
+                  <option value="">Derslik seçiniz</option>
+                  {availableRooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.name} ({room.capacity}) - {room.roomType}
+                    </option>
+                  ))}
+                </select>
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={!moveDialog.roomId}
+                    onClick={handleMoveExam}
+                  >
+                    Taşı
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setMoveDialog(null)}
+                  >
+                    Vazgeç
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </DndContext>
     </div>
   );
