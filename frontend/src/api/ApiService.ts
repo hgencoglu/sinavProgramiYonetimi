@@ -197,7 +197,7 @@ export class ApiService {
     roomId: string;
     allocatedCount?: number;
   }) {
-    return this.client.request<Exam>("/api/exams", {
+    return this.client.request<{ exam: Exam; warning?: string }>("/api/exams", {
       method: "POST",
       body: JSON.stringify(input),
     });
@@ -207,7 +207,7 @@ export class ApiService {
     id: string,
     input: { courseId: string; slotId: string; roomId: string; allocatedCount?: number }
   ) {
-    return this.client.request<Exam>(`/api/exams/${id}`, {
+    return this.client.request<{ exam: Exam; warning?: string }>(`/api/exams/${id}`, {
       method: "PUT",
       body: JSON.stringify(input),
     });

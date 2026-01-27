@@ -206,17 +206,28 @@ export const SchedulePage = () => {
             break;
           }
           const allocated = Math.min(candidate.capacity, left);
-          await apiService.createExam({
+          const response = await apiService.createExam({
             courseId,
             slotId,
             roomId: candidate.id,
             allocatedCount: allocated,
           });
+          if (response.warning) {
+            setError(response.warning);
+          }
           left -= allocated;
         }
       } else {
         const allocatedCount = totalStudents > 0 ? remaining : undefined;
-        await apiService.createExam({ courseId, slotId, roomId, allocatedCount });
+        const response = await apiService.createExam({
+          courseId,
+          slotId,
+          roomId,
+          allocatedCount,
+        });
+        if (response.warning) {
+          setError(response.warning);
+        }
       }
       await loadData();
     } catch (err) {
@@ -231,12 +242,15 @@ export const SchedulePage = () => {
     }
     setError(null);
     try {
-      await apiService.updateExam(examId, {
+      const response = await apiService.updateExam(examId, {
         courseId: exam.course.id,
         slotId,
         roomId,
         allocatedCount: exam.allocatedCount,
       });
+      if (response.warning) {
+        setError(response.warning);
+      }
       await loadData();
     } catch (err) {
       setError((err as Error).message);

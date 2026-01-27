@@ -22,7 +22,7 @@ export class TypeormExamRepository implements IExamRepository {
     });
   }
 
-  async create(input: ExamInput): Promise<Exam> {
+  async create(input: ExamInput): Promise<{ exam: Exam; warning?: string }> {
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
       relations: { instructor: true },
@@ -47,6 +47,18 @@ export class TypeormExamRepository implements IExamRepository {
 
     if (existingSlot && existingSlot.slotId !== input.slotId) {
       throw new Error("COURSE_SLOT_CONFLICT");
+    }
+
+    const termSlotConflict = await this.repository
+      .createQueryBuilder("exam")
+      .innerJoin("exam.course", "course")
+      .where("exam.slot_id = :slotId", { slotId: input.slotId })
+      .andWhere("course.term = :term", { term: course.term })
+      .andWhere("course.id != :courseId", { courseId: course.id })
+      .getOne();
+
+    if (termSlotConflict) {
+      throw new Error("TERM_SLOT_CONFLICT");
     }
 
     const studentCount = course.studentCount ?? 0;
@@ -85,16 +97,19 @@ export class TypeormExamRepository implements IExamRepository {
       }
     }
 
+    const warning = await this.getTermDayWarning(course.id, course.term, slot.id);
+
     const entity = this.repository.create({
       course,
       slot,
       room,
       allocatedCount,
     });
-    return this.repository.save(entity);
+    const saved = await this.repository.save(entity);
+    return { exam: saved, warning };
   }
 
-  async update(id: string, input: ExamInput): Promise<Exam | null> {
+  async update(id: string, input: ExamInput): Promise<{ exam: Exam; warning?: string } | null> {
     const current = await this.repository.findOne({
       where: { id },
       relations: { course: true, slot: true, room: true },
@@ -129,6 +144,19 @@ export class TypeormExamRepository implements IExamRepository {
 
     if (existingSlot && existingSlot.slotId !== input.slotId) {
       throw new Error("COURSE_SLOT_CONFLICT");
+    }
+
+    const termSlotConflict = await this.repository
+      .createQueryBuilder("exam")
+      .innerJoin("exam.course", "course")
+      .where("exam.slot_id = :slotId", { slotId: input.slotId })
+      .andWhere("course.term = :term", { term: course.term })
+      .andWhere("course.id != :courseId", { courseId: course.id })
+      .andWhere("exam.id != :examId", { examId: id })
+      .getOne();
+
+    if (termSlotConflict) {
+      throw new Error("TERM_SLOT_CONFLICT");
     }
 
     const studentCount = course.studentCount ?? 0;
@@ -168,6 +196,8 @@ export class TypeormExamRepository implements IExamRepository {
       }
     }
 
+    const warning = await this.getTermDayWarning(course.id, course.term, slot.id, id);
+
     const entity = await this.repository.preload({
       id,
       course,
@@ -175,7 +205,8 @@ export class TypeormExamRepository implements IExamRepository {
       room,
       allocatedCount,
     });
-    return this.repository.save(entity);
+    const saved = await this.repository.save(entity);
+    return { exam: saved, warning };
   }
 
   async delete(id: string): Promise<boolean> {
@@ -192,5 +223,36 @@ export class TypeormExamRepository implements IExamRepository {
       .andWhere("slot_id = :slotId", { slotId })
       .execute();
     return result.affected ?? 0;
+  }
+
+  private async getTermDayWarning(
+    courseId: string,
+    term: number,
+    slotId: string,
+    examId?: string
+  ): Promise<string | undefined> {
+    const qb = this.repository
+      .createQueryBuilder("exam")
+      .innerJoin("exam.course", "course")
+      .innerJoin("exam.slot", "slot")
+      .where("course.term = :term", { term })
+      .andWhere("course.id != :courseId", { courseId })
+      .andWhere("slot.id != :slotId", { slotId });
+
+    if (examId) {
+      qb.andWhere("exam.id != :examId", { examId });
+    }
+
+    const candidate = await qb
+      .andWhere("slot.day_of_week = (SELECT day_of_week FROM exam_slots WHERE id = :slotId)", {
+        slotId,
+      })
+      .getOne();
+
+    if (candidate) {
+      return "Ayni donemde ayni gun baska sinav var";
+    }
+
+    return undefined;
   }
 }

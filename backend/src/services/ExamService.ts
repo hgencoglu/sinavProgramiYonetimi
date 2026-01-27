@@ -1,5 +1,9 @@
 import { Exam } from "../entities/Exam";
-import { ExamInput, IExamRepository } from "../repositories/interfaces/IExamRepository";
+import {
+  ExamInput,
+  ExamResult,
+  IExamRepository,
+} from "../repositories/interfaces/IExamRepository";
 
 export class ExamService {
   constructor(private repository: IExamRepository) {}
@@ -12,11 +16,11 @@ export class ExamService {
     return this.repository.findById(id);
   }
 
-  create(input: ExamInput): Promise<Exam> {
+  create(input: ExamInput): Promise<ExamResult> {
     return this.repository.create(input);
   }
 
-  update(id: string, input: ExamInput): Promise<Exam | null> {
+  update(id: string, input: ExamInput): Promise<ExamResult | null> {
     return this.repository.update(id, input);
   }
 

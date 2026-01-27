@@ -33,18 +33,24 @@ export class ExamController {
     }
 
     try {
-      const created = await this.service.create({
+      const result = await this.service.create({
         courseId,
         slotId,
         roomId,
         allocatedCount,
       });
-      res.status(201).json(created);
+      res.status(201).json(result);
     } catch (err) {
       const errorMessage = (err as Error).message;
       if (errorMessage === "INSTRUCTOR_CONFLICT") {
         res.status(400).json({
           message: "Ayni hoca ayni tarih ve saatte sinava atanamaz",
+        });
+        return;
+      }
+      if (errorMessage === "TERM_SLOT_CONFLICT") {
+        res.status(400).json({
+          message: "Ayni donemde ayni saat icin baska sinav var",
         });
         return;
       }
@@ -100,6 +106,12 @@ export class ExamController {
       if (errorMessage === "INSTRUCTOR_CONFLICT") {
         res.status(400).json({
           message: "Ayni hoca ayni tarih ve saatte sinava atanamaz",
+        });
+        return;
+      }
+      if (errorMessage === "TERM_SLOT_CONFLICT") {
+        res.status(400).json({
+          message: "Ayni donemde ayni saat icin baska sinav var",
         });
         return;
       }
