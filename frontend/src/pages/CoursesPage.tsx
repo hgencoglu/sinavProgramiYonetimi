@@ -292,12 +292,6 @@ export const CoursesPage = () => {
           </label>
         </div>
         {error && <div className="error">{error}</div>}
-        <div className="actions">
-          <button type="submit">{selectedId ? "Güncelle" : "Kaydet"}</button>
-          <button type="button" className="secondary" onClick={resetForm}>
-            Temizle
-          </button>
-        </div>
         <div className="checkbox-row">
           <div className="checkbox-title">Bölümler</div>
           <div className="checkbox-list inline-list">
@@ -312,6 +306,12 @@ export const CoursesPage = () => {
               </label>
             ))}
           </div>
+        </div>
+        <div className="actions">
+          <button type="submit">{selectedId ? "Güncelle" : "Kaydet"}</button>
+          <button type="button" className="secondary" onClick={resetForm}>
+            Temizle
+          </button>
         </div>
       </form>
 
