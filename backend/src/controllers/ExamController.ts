@@ -72,6 +72,18 @@ export class ExamController {
         });
         return;
       }
+      if (errorMessage === "FOLLOWUP_SLOT_OCCUPIED") {
+        res.status(400).json({
+          message: "Sonraki zaman dilimi dolu, sinav bu saate uygun degil",
+        });
+        return;
+      }
+      if (errorMessage === "SLOT_DURATION_EXCEEDED") {
+        res.status(400).json({
+          message: "Sinav suresi bu zaman dilimine sigmiyor",
+        });
+        return;
+      }
       if (errorMessage === "ROOM_TYPE_MISMATCH") {
         res.status(400).json({
           message: "Bu ders icin gerekli derslik turu uygun degil",
@@ -136,6 +148,18 @@ export class ExamController {
       if (errorMessage === "ALLOCATION_EXCEEDED") {
         res.status(400).json({
           message: "Ogrenci sayisi bu kadar paylastirilamaz",
+        });
+        return;
+      }
+      if (errorMessage === "FOLLOWUP_SLOT_OCCUPIED") {
+        res.status(400).json({
+          message: "Sonraki zaman dilimi dolu, sinav bu saate uygun degil",
+        });
+        return;
+      }
+      if (errorMessage === "SLOT_DURATION_EXCEEDED") {
+        res.status(400).json({
+          message: "Sinav suresi bu zaman dilimine sigmiyor",
         });
         return;
       }

@@ -10,6 +10,7 @@ export const ExamSettingsPage = () => {
   const [settings, setSettings] = useState<ExamSetting[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [form, setForm] = useState({
     durationMinutes: defaultDuration,
     requiredRoomType: "",
@@ -96,6 +97,22 @@ export const ExamSettingsPage = () => {
   };
 
   const selectedCourse = courses.find((course) => course.id === selectedCourseId);
+  const filteredCourses = courses.filter((course) => {
+    const query = searchTerm.trim().toLowerCase();
+    if (!query) {
+      return true;
+    }
+    const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
+    return [
+      course.code,
+      course.name,
+      ...departmentNames,
+      course.instructor?.firstName,
+      course.instructor?.lastName,
+    ]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(query));
+  });
 
   return (
     <div className="page">
@@ -168,30 +185,43 @@ export const ExamSettingsPage = () => {
         </div>
       </form>
 
+      <div className="search-bar">
+        <span className="search-icon">🔍</span>
+        <input
+          className="search-input"
+          placeholder="Ders, kod, bölüm veya akademisyen ara"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+        />
+      </div>
+
       <div className="list">
-        {settings.map((setting) => (
-          <div key={setting.id} className="list-item">
+        {filteredCourses.map((course) => (
+          <div key={course.id} className="list-item">
             <div>
               <strong>
-                {setting.course?.code ?? "Ders"} - {setting.course?.name ?? ""}
+                {course.code} - {course.name}
               </strong>
               <div className="muted">
-                Süre: {setting.durationMinutes} dk | Öğrenci: {setting.studentCount}
-                {setting.requiredRoomType ? ` | Tür: ${setting.requiredRoomType}` : ""}
+                {(course.departments ?? []).map((dept) => dept.name).join(", ")} |{" "}
+                {course.term}. dönem |{" "}
+                {course.instructor
+                  ? `${course.instructor.firstName} ${course.instructor.lastName}`
+                  : "Akademisyen yok"}
               </div>
             </div>
             <div className="actions">
               <button
                 type="button"
                 className="secondary"
-                onClick={() => setSelectedCourseId(setting.courseId)}
+                onClick={() => setSelectedCourseId(course.id)}
               >
                 Düzenle
               </button>
             </div>
           </div>
         ))}
-        {settings.length === 0 && <div className="card">Kayıt bulunamadı.</div>}
+        {filteredCourses.length === 0 && <div className="card">Kayıt bulunamadı.</div>}
       </div>
     </div>
   );
