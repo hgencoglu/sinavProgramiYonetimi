@@ -120,6 +120,7 @@ export const SchedulePage = () => {
   const handleDropCourse = async (courseId: string, slotId: string, roomId: string) => {
     setError(null);
     try {
+      let warningShown = false;
       const course = courses.find((item) => item.id === courseId);
       const room = rooms.find((item) => item.id === roomId);
       if (!course || !room) {
@@ -214,6 +215,10 @@ export const SchedulePage = () => {
           });
           if (response.warning) {
             setError(response.warning);
+            if (!warningShown) {
+              warningShown = true;
+              alert(response.warning);
+            }
           }
           left -= allocated;
         }
@@ -227,6 +232,7 @@ export const SchedulePage = () => {
         });
         if (response.warning) {
           setError(response.warning);
+          alert(response.warning);
         }
       }
       await loadData();
@@ -250,6 +256,7 @@ export const SchedulePage = () => {
       });
       if (response.warning) {
         setError(response.warning);
+        alert(response.warning);
       }
       await loadData();
     } catch (err) {

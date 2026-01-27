@@ -50,7 +50,7 @@ export class ExamController {
       }
       if (errorMessage === "TERM_SLOT_CONFLICT") {
         res.status(400).json({
-          message: "Ayni donemde ayni saat icin baska sinav var",
+          message: "Ayni bolum ve donemde ayni saat icin baska sinav var",
         });
         return;
       }
@@ -111,7 +111,7 @@ export class ExamController {
       }
       if (errorMessage === "TERM_SLOT_CONFLICT") {
         res.status(400).json({
-          message: "Ayni donemde ayni saat icin baska sinav var",
+          message: "Ayni bolum ve donemde ayni saat icin baska sinav var",
         });
         return;
       }

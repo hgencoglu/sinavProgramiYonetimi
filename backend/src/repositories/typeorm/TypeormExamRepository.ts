@@ -25,7 +25,7 @@ export class TypeormExamRepository implements IExamRepository {
   async create(input: ExamInput): Promise<{ exam: Exam; warning?: string }> {
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
-      relations: { instructor: true },
+      relations: { instructor: true, department: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -54,6 +54,9 @@ export class TypeormExamRepository implements IExamRepository {
       .innerJoin("exam.course", "course")
       .where("exam.slot_id = :slotId", { slotId: input.slotId })
       .andWhere("course.term = :term", { term: course.term })
+      .andWhere("course.department_id = :departmentId", {
+        departmentId: course.department.id,
+      })
       .andWhere("course.id != :courseId", { courseId: course.id })
       .getOne();
 
@@ -97,7 +100,12 @@ export class TypeormExamRepository implements IExamRepository {
       }
     }
 
-    const warning = await this.getTermDayWarning(course.id, course.term, slot.id);
+    const warning = await this.getTermDayWarning(
+      course.id,
+      course.term,
+      course.department.id,
+      slot.id
+    );
 
     const entity = this.repository.create({
       course,
@@ -121,7 +129,7 @@ export class TypeormExamRepository implements IExamRepository {
 
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
-      relations: { instructor: true },
+      relations: { instructor: true, department: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -151,6 +159,9 @@ export class TypeormExamRepository implements IExamRepository {
       .innerJoin("exam.course", "course")
       .where("exam.slot_id = :slotId", { slotId: input.slotId })
       .andWhere("course.term = :term", { term: course.term })
+      .andWhere("course.department_id = :departmentId", {
+        departmentId: course.department.id,
+      })
       .andWhere("course.id != :courseId", { courseId: course.id })
       .andWhere("exam.id != :examId", { examId: id })
       .getOne();
@@ -196,7 +207,13 @@ export class TypeormExamRepository implements IExamRepository {
       }
     }
 
-    const warning = await this.getTermDayWarning(course.id, course.term, slot.id, id);
+    const warning = await this.getTermDayWarning(
+      course.id,
+      course.term,
+      course.department.id,
+      slot.id,
+      id
+    );
 
     const entity = await this.repository.preload({
       id,
@@ -228,6 +245,7 @@ export class TypeormExamRepository implements IExamRepository {
   private async getTermDayWarning(
     courseId: string,
     term: number,
+    departmentId: string,
     slotId: string,
     examId?: string
   ): Promise<string | undefined> {
@@ -236,6 +254,7 @@ export class TypeormExamRepository implements IExamRepository {
       .innerJoin("exam.course", "course")
       .innerJoin("exam.slot", "slot")
       .where("course.term = :term", { term })
+      .andWhere("course.department_id = :departmentId", { departmentId })
       .andWhere("course.id != :courseId", { courseId })
       .andWhere("slot.id != :slotId", { slotId });
 
@@ -250,7 +269,7 @@ export class TypeormExamRepository implements IExamRepository {
       .getOne();
 
     if (candidate) {
-      return "Ayni donemde ayni gun baska sinav var";
+      return "Ayni bolum ve donemde ayni gun baska sinav var";
     }
 
     return undefined;
