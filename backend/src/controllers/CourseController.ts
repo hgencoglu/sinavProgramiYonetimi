@@ -20,18 +20,21 @@ export class CourseController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { code, name, term, departmentId, departmentIds, instructorId } =
-      req.body as {
+    const { code, name, term, departmentIds, instructorId } = req.body as {
       code?: string;
       name?: string;
       term?: number;
-      departmentId?: string;
       departmentIds?: string[];
       instructorId?: string | null;
     };
 
-    if (!code || !name || !departmentId || typeof term !== "number") {
+    if (!code || !name || typeof term !== "number") {
       res.status(400).json({ message: "Zorunlu alanlar eksik" });
+      return;
+    }
+
+    if (!departmentIds || departmentIds.length === 0) {
+      res.status(400).json({ message: "Bolum secimi gerekli" });
       return;
     }
 
@@ -39,7 +42,6 @@ export class CourseController {
       code,
       name,
       term,
-      departmentId,
       departmentIds,
       instructorId: instructorId ?? null,
     });
@@ -47,18 +49,21 @@ export class CourseController {
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { code, name, term, departmentId, departmentIds, instructorId } =
-      req.body as {
+    const { code, name, term, departmentIds, instructorId } = req.body as {
       code?: string;
       name?: string;
       term?: number;
-      departmentId?: string;
       departmentIds?: string[];
       instructorId?: string | null;
     };
 
-    if (!code || !name || !departmentId || typeof term !== "number") {
+    if (!code || !name || typeof term !== "number") {
       res.status(400).json({ message: "Zorunlu alanlar eksik" });
+      return;
+    }
+
+    if (!departmentIds || departmentIds.length === 0) {
+      res.status(400).json({ message: "Bolum secimi gerekli" });
       return;
     }
 
@@ -66,7 +71,6 @@ export class CourseController {
       code,
       name,
       term,
-      departmentId,
       departmentIds,
       instructorId: instructorId ?? null,
     });

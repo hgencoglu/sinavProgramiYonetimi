@@ -110,7 +110,10 @@ export const SchedulePage = () => {
       return allocated === 0;
     });
     return filtered.filter((course) => {
-      if (selectedDepartmentId && course.department.id !== selectedDepartmentId) {
+      if (
+        selectedDepartmentId &&
+        !(course.departments ?? []).some((dept) => dept.id === selectedDepartmentId)
+      ) {
         return false;
       }
       if (selectedTerm && course.term !== Number(selectedTerm)) {

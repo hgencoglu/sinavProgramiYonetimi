@@ -16,7 +16,6 @@ export const CoursesPage = () => {
     code: "",
     name: "",
     term: 1,
-    departmentId: "",
     departmentIds: [] as string[],
     instructorId: "",
   });
@@ -42,7 +41,6 @@ export const CoursesPage = () => {
       code: "",
       name: "",
       term: 1,
-      departmentId: "",
       departmentIds: [],
       instructorId: "",
     });
@@ -52,26 +50,24 @@ export const CoursesPage = () => {
     event.preventDefault();
     setError(null);
     try {
+      if (form.departmentIds.length === 0) {
+        setError("Bolum secimi gerekli");
+        return;
+      }
       if (selectedId) {
-        const departmentIds =
-          form.departmentIds.length > 0 ? form.departmentIds : [form.departmentId];
         await apiService.updateCourse(selectedId, {
           code: form.code,
           name: form.name,
           term: form.term,
-          departmentId: form.departmentId,
-          departmentIds,
+          departmentIds: form.departmentIds,
           instructorId: form.instructorId || null,
         });
       } else {
-        const departmentIds =
-          form.departmentIds.length > 0 ? form.departmentIds : [form.departmentId];
         await apiService.createCourse({
           code: form.code,
           name: form.name,
           term: form.term,
-          departmentId: form.departmentId,
-          departmentIds,
+          departmentIds: form.departmentIds,
           instructorId: form.instructorId || null,
         });
       }
@@ -88,11 +84,10 @@ export const CoursesPage = () => {
       code: course.code,
       name: course.name,
       term: course.term,
-      departmentId: course.department.id,
       departmentIds:
         course.departments && course.departments.length > 0
           ? course.departments.map((dept) => dept.id)
-          : [course.department.id],
+          : [],
       instructorId: course.instructor?.id ?? "",
     });
   };
@@ -103,12 +98,9 @@ export const CoursesPage = () => {
       const departmentIds = exists
         ? prev.departmentIds.filter((id) => id !== departmentId)
         : [...prev.departmentIds, departmentId];
-      const primaryDepartmentId =
-        departmentIds.length > 0 ? departmentIds[0] : prev.departmentId;
       return {
         ...prev,
         departmentIds,
-        departmentId: primaryDepartmentId || "",
       };
     });
   };
@@ -196,7 +188,7 @@ export const CoursesPage = () => {
             code,
             name,
             term,
-            departmentId: department.id,
+            departmentIds: [department.id],
             instructorId: instructor?.id ?? null,
           });
         } catch (err) {
@@ -233,10 +225,11 @@ export const CoursesPage = () => {
     if (!query) {
       return true;
     }
+    const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
     return [
       course.code,
       course.name,
-      course.department.name,
+      ...departmentNames,
       course.instructor?.firstName,
       course.instructor?.lastName,
     ]
@@ -282,31 +275,8 @@ export const CoursesPage = () => {
             </select>
           </label>
           <label>
-            Bölüm
-            <select
-              value={form.departmentId}
-              onChange={(event) =>
-                setForm((prev) => {
-                  const departmentId = event.target.value;
-                  const departmentIds = prev.departmentIds.includes(departmentId)
-                    ? prev.departmentIds
-                    : [...prev.departmentIds, departmentId].filter(Boolean);
-                  return { ...prev, departmentId, departmentIds };
-                })
-              }
-              required
-            >
-              <option value="">Seçiniz</option>
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
             Bölümler
-            <div className="checkbox-list">
+            <div className="checkbox-list inline-list">
               {departments.map((department) => (
                 <label key={department.id} className="checkbox-item">
                   <input
@@ -363,7 +333,8 @@ export const CoursesPage = () => {
                 {course.code} - {course.name}
               </strong>
               <div className="muted">
-                {course.department.name} | {course.term}. dönem |{" "}
+                {(course.departments ?? []).map((dept) => dept.name).join(", ")} |{" "}
+                {course.term}. dönem |{" "}
                 {course.instructor
                   ? `${course.instructor.firstName} ${course.instructor.lastName}`
                   : "Akademisyen yok"}

@@ -108,6 +108,10 @@ a {
   gap: 8px 12px;
 }
 
+.checkbox-list.inline-list {
+  flex-direction: row;
+}
+
 .checkbox-item {
   display: flex;
   align-items: center;

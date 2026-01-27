@@ -1,7 +1,6 @@
 import {
   Column,
   Entity,
-  JoinColumn,
   JoinTable,
   ManyToMany,
   ManyToOne,
@@ -27,12 +26,6 @@ export class Course {
 
   @Column({ type: "int" })
   term!: number;
-
-  @ManyToOne(() => Department, (department) => department.courses, {
-    nullable: false,
-  })
-  @JoinColumn({ name: "department_id" })
-  department!: Department;
 
   @ManyToMany(() => Department)
   @JoinTable({

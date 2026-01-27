@@ -4,7 +4,6 @@ export interface CourseInput {
   code: string;
   name: string;
   term: number;
-  departmentId: string;
   departmentIds?: string[];
   instructorId?: string | null;
 }

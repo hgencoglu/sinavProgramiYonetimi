@@ -156,7 +156,10 @@ export const ExamSettingsPage = () => {
         </div>
         {selectedCourse && (
           <p className="muted">
-            Seçili ders: {selectedCourse.department.name} | {selectedCourse.term}. dönem
+            Seçili ders: {(selectedCourse.departments ?? [])
+              .map((dept) => dept.name)
+              .join(", ")}{" "}
+            | {selectedCourse.term}. dönem
           </p>
         )}
         {error && <div className="error">{error}</div>}

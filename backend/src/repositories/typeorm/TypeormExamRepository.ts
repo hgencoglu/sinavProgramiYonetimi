@@ -25,7 +25,7 @@ export class TypeormExamRepository implements IExamRepository {
   async create(input: ExamInput): Promise<{ exam: Exam; warning?: string }> {
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
-      relations: { instructor: true, department: true, examSetting: true },
+      relations: { instructor: true, departments: true, examSetting: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -49,16 +49,18 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("COURSE_SLOT_CONFLICT");
     }
 
-    const termSlotConflict = await this.repository
-      .createQueryBuilder("exam")
-      .innerJoin("exam.course", "course")
-      .where("exam.slot_id = :slotId", { slotId: input.slotId })
-      .andWhere("course.term = :term", { term: course.term })
-      .andWhere("course.department_id = :departmentId", {
-        departmentId: course.department.id,
-      })
-      .andWhere("course.id != :courseId", { courseId: course.id })
-      .getOne();
+    const departmentIds = (course.departments ?? []).map((dept) => dept.id);
+    const termSlotConflict = departmentIds.length
+      ? await this.repository
+          .createQueryBuilder("exam")
+          .innerJoin("exam.course", "course")
+          .innerJoin("course_departments", "cd", "cd.course_id = course.id")
+          .where("exam.slot_id = :slotId", { slotId: input.slotId })
+          .andWhere("course.term = :term", { term: course.term })
+          .andWhere("cd.department_id IN (:...departmentIds)", { departmentIds })
+          .andWhere("course.id != :courseId", { courseId: course.id })
+          .getOne()
+      : null;
 
     if (termSlotConflict) {
       throw new Error("TERM_SLOT_CONFLICT");
@@ -108,7 +110,7 @@ export class TypeormExamRepository implements IExamRepository {
     const warning = await this.getTermDayWarning(
       course.id,
       course.term,
-      course.department.id,
+      departmentIds,
       slot.id
     );
 
@@ -134,7 +136,7 @@ export class TypeormExamRepository implements IExamRepository {
 
     const course = await AppDataSource.getRepository(Course).findOne({
       where: { id: input.courseId },
-      relations: { instructor: true, department: true, examSetting: true },
+      relations: { instructor: true, departments: true, examSetting: true },
     });
     const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({
       id: input.slotId,
@@ -159,17 +161,19 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("COURSE_SLOT_CONFLICT");
     }
 
-    const termSlotConflict = await this.repository
-      .createQueryBuilder("exam")
-      .innerJoin("exam.course", "course")
-      .where("exam.slot_id = :slotId", { slotId: input.slotId })
-      .andWhere("course.term = :term", { term: course.term })
-      .andWhere("course.department_id = :departmentId", {
-        departmentId: course.department.id,
-      })
-      .andWhere("course.id != :courseId", { courseId: course.id })
-      .andWhere("exam.id != :examId", { examId: id })
-      .getOne();
+    const departmentIds = (course.departments ?? []).map((dept) => dept.id);
+    const termSlotConflict = departmentIds.length
+      ? await this.repository
+          .createQueryBuilder("exam")
+          .innerJoin("exam.course", "course")
+          .innerJoin("course_departments", "cd", "cd.course_id = course.id")
+          .where("exam.slot_id = :slotId", { slotId: input.slotId })
+          .andWhere("course.term = :term", { term: course.term })
+          .andWhere("cd.department_id IN (:...departmentIds)", { departmentIds })
+          .andWhere("course.id != :courseId", { courseId: course.id })
+          .andWhere("exam.id != :examId", { examId: id })
+          .getOne()
+      : null;
 
     if (termSlotConflict) {
       throw new Error("TERM_SLOT_CONFLICT");
@@ -220,7 +224,7 @@ export class TypeormExamRepository implements IExamRepository {
     const warning = await this.getTermDayWarning(
       course.id,
       course.term,
-      course.department.id,
+      departmentIds,
       slot.id,
       id
     );
@@ -255,16 +259,20 @@ export class TypeormExamRepository implements IExamRepository {
   private async getTermDayWarning(
     courseId: string,
     term: number,
-    departmentId: string,
+    departmentIds: string[],
     slotId: string,
     examId?: string
   ): Promise<string | undefined> {
+    if (departmentIds.length === 0) {
+      return undefined;
+    }
     const qb = this.repository
       .createQueryBuilder("exam")
       .innerJoin("exam.course", "course")
+      .innerJoin("course_departments", "cd", "cd.course_id = course.id")
       .innerJoin("exam.slot", "slot")
       .where("course.term = :term", { term })
-      .andWhere("course.department_id = :departmentId", { departmentId })
+      .andWhere("cd.department_id IN (:...departmentIds)", { departmentIds })
       .andWhere("course.id != :courseId", { courseId })
       .andWhere("slot.id != :slotId", { slotId });
 

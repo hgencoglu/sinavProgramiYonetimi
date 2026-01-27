@@ -31,26 +31,23 @@ DELETE FROM rooms WHERE id = $1;
 -- Courses
 SELECT
   courses.*,
-  departments.name AS department_name,
   instructors.first_name AS instructor_first_name,
   instructors.last_name AS instructor_last_name
 FROM courses
-JOIN departments ON departments.id = courses.department_id
 LEFT JOIN instructors ON instructors.id = courses.instructor_id
 ORDER BY courses.code;
 
 SELECT * FROM courses WHERE id = $1;
 
-INSERT INTO courses (code, name, term, department_id, instructor_id)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO courses (code, name, term, instructor_id)
+VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 UPDATE courses
 SET code = $2,
     name = $3,
     term = $4,
-    department_id = $5,
-    instructor_id = $6
+    instructor_id = $5
 WHERE id = $1
 RETURNING *;
 

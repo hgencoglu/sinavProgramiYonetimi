@@ -91,7 +91,6 @@ export class ApiService {
     code: string;
     name: string;
     term: number;
-    departmentId: string;
     departmentIds?: string[];
     instructorId?: string | null;
   }) {
@@ -107,7 +106,6 @@ export class ApiService {
       code: string;
       name: string;
       term: number;
-      departmentId: string;
       departmentIds?: string[];
       instructorId?: string | null;
     }

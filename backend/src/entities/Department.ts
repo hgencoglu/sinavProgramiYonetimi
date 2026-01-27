@@ -10,9 +10,6 @@ export class Department {
   @Column({ type: "varchar", length: 150, unique: true })
   name!: string;
 
-  @OneToMany(() => Course, (course) => course.department)
-  courses!: Course[];
-
   @ManyToMany(() => Course, (course) => course.departments)
   multiCourses?: Course[];
 

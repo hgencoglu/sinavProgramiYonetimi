@@ -17,7 +17,6 @@ export interface Course {
   code: string;
   name: string;
   term: number;
-  department: Department;
   departments?: Department[];
   instructor?: Instructor | null;
   examSetting?: ExamSetting | null;

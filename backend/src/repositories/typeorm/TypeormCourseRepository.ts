@@ -10,7 +10,7 @@ export class TypeormCourseRepository implements ICourseRepository {
 
   async findAll(): Promise<Course[]> {
     return this.repository.find({
-      relations: { department: true, instructor: true, departments: true, examSetting: true },
+      relations: { instructor: true, departments: true, examSetting: true },
       order: { code: "ASC" },
     });
   }
@@ -18,23 +18,19 @@ export class TypeormCourseRepository implements ICourseRepository {
   async findById(id: string): Promise<Course | null> {
     return this.repository.findOne({
       where: { id },
-      relations: { department: true, instructor: true, departments: true, examSetting: true },
+      relations: { instructor: true, departments: true, examSetting: true },
     });
   }
 
   async create(input: CourseInput): Promise<Course> {
-    const department = await AppDataSource.getRepository(Department).findOneBy({
-      id: input.departmentId,
-    });
-
-    if (!department) {
-      throw new Error("Bolum bulunamadi");
-    }
-
     const departmentIds =
       input.departmentIds && input.departmentIds.length > 0
-        ? Array.from(new Set([input.departmentId, ...input.departmentIds]))
-        : [input.departmentId];
+        ? Array.from(new Set(input.departmentIds))
+        : [];
+
+    if (departmentIds.length === 0) {
+      throw new Error("Bolum secimi gerekli");
+    }
 
     const departments = await AppDataSource.getRepository(Department).findBy({
       id: In(departmentIds),
@@ -54,7 +50,6 @@ export class TypeormCourseRepository implements ICourseRepository {
       code: input.code,
       name: input.name,
       term: input.term,
-      department,
       departments,
       instructor,
     });
@@ -62,18 +57,14 @@ export class TypeormCourseRepository implements ICourseRepository {
   }
 
   async update(id: string, input: CourseInput): Promise<Course | null> {
-    const department = await AppDataSource.getRepository(Department).findOneBy({
-      id: input.departmentId,
-    });
-
-    if (!department) {
-      throw new Error("Bolum bulunamadi");
-    }
-
     const departmentIds =
       input.departmentIds && input.departmentIds.length > 0
-        ? Array.from(new Set([input.departmentId, ...input.departmentIds]))
-        : [input.departmentId];
+        ? Array.from(new Set(input.departmentIds))
+        : [];
+
+    if (departmentIds.length === 0) {
+      throw new Error("Bolum secimi gerekli");
+    }
 
     const departments = await AppDataSource.getRepository(Department).findBy({
       id: In(departmentIds),
@@ -94,7 +85,6 @@ export class TypeormCourseRepository implements ICourseRepository {
       code: input.code,
       name: input.name,
       term: input.term,
-      department,
       departments,
       instructor,
     });
