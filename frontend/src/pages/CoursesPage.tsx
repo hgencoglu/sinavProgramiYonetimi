@@ -275,21 +275,6 @@ export const CoursesPage = () => {
             </select>
           </label>
           <label>
-            Bölümler
-            <div className="checkbox-list inline-list">
-              {departments.map((department) => (
-                <label key={department.id} className="checkbox-item">
-                  <input
-                    type="checkbox"
-                    checked={form.departmentIds.includes(department.id)}
-                    onChange={() => toggleDepartment(department.id)}
-                  />
-                  <span>{department.name}</span>
-                </label>
-              ))}
-            </div>
-          </label>
-          <label>
             Akademisyen
             <select
               value={form.instructorId}
@@ -312,6 +297,21 @@ export const CoursesPage = () => {
           <button type="button" className="secondary" onClick={resetForm}>
             Temizle
           </button>
+        </div>
+        <div className="checkbox-row">
+          <div className="checkbox-title">Bölümler</div>
+          <div className="checkbox-list inline-list">
+            {departments.map((department) => (
+              <label key={department.id} className="checkbox-item">
+                <input
+                  type="checkbox"
+                  checked={form.departmentIds.includes(department.id)}
+                  onChange={() => toggleDepartment(department.id)}
+                />
+                <span>{department.name}</span>
+              </label>
+            ))}
+          </div>
         </div>
       </form>
 

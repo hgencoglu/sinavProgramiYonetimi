@@ -112,6 +112,20 @@ a {
   flex-direction: row;
 }
 
+.checkbox-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.checkbox-title {
+  font-size: 14px;
+  color: #374151;
+  min-width: 80px;
+}
+
 .checkbox-item {
   display: flex;
   align-items: center;
