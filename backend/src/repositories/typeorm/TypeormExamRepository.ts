@@ -42,6 +42,26 @@ export class TypeormExamRepository implements IExamRepository {
     }
   }
 
+  private async resolveBaseSlot(courseId: string, slot: ExamSlot): Promise<{
+    baseSlot: ExamSlot;
+    baseExamId?: string;
+  }> {
+    const prevSlot = await AppDataSource.getRepository(ExamSlot).findOne({
+      where: { dayOfWeek: slot.dayOfWeek, endTime: slot.startTime },
+    });
+    if (!prevSlot) {
+      return { baseSlot: slot };
+    }
+    const prevExam = await this.repository.findOne({
+      where: { course: { id: courseId }, slot: { id: prevSlot.id } },
+      relations: { course: true, slot: true },
+    });
+    if (!prevExam) {
+      return { baseSlot: slot };
+    }
+    return { baseSlot: prevSlot, baseExamId: prevExam.id };
+  }
+
   private async getAllocatedTotal(
     courseId: string,
     slotStartTime?: string,
@@ -95,7 +115,7 @@ export class TypeormExamRepository implements IExamRepository {
 
   async findAll(): Promise<Exam[]> {
     return this.repository.find({
-      relations: { course: { examSetting: true }, slot: true, room: true },
+      relations: { course: { examSetting: true, instructor: true }, slot: true, room: true },
       order: { slot: { dayOfWeek: "ASC", startTime: "ASC" } },
     });
   }
@@ -103,7 +123,7 @@ export class TypeormExamRepository implements IExamRepository {
   async findById(id: string): Promise<Exam | null> {
     return this.repository.findOne({
       where: { id },
-      relations: { course: { examSetting: true }, slot: true, room: true },
+      relations: { course: { examSetting: true, instructor: true }, slot: true, room: true },
     });
   }
 
@@ -265,7 +285,7 @@ export class TypeormExamRepository implements IExamRepository {
   async update(id: string, input: ExamInput): Promise<{ exam: Exam; warning?: string } | null> {
     const current = await this.repository.findOne({
       where: { id },
-      relations: { course: { examSetting: true }, slot: true, room: true },
+      relations: { course: { examSetting: true, instructor: true }, slot: true, room: true },
     });
 
     if (!current) {
@@ -295,18 +315,20 @@ export class TypeormExamRepository implements IExamRepository {
       .limit(1)
       .getRawOne<{ slotId: string }>();
 
-    const slotDuration = this.toMinutes(slot.endTime) - this.toMinutes(slot.startTime);
+    const { baseSlot, baseExamId } = await this.resolveBaseSlot(course.id, slot);
+    const slotDuration =
+      this.toMinutes(baseSlot.endTime) - this.toMinutes(baseSlot.startTime);
     const durationMinutes = course.examSetting?.durationMinutes ?? slotDuration;
     const needsNextSlot = durationMinutes > slotDuration;
     const nextSlot = needsNextSlot
-      ? await this.findNextSlot(slot.dayOfWeek, slot.endTime)
+      ? await this.findNextSlot(baseSlot.dayOfWeek, baseSlot.endTime)
       : null;
 
     if (needsNextSlot && !nextSlot) {
       throw new Error("SLOT_DURATION_EXCEEDED");
     }
 
-    const allowedSlots = new Set([input.slotId]);
+    const allowedSlots = new Set([baseSlot.id]);
     if (nextSlot) {
       allowedSlots.add(nextSlot.id);
     }
@@ -316,7 +338,7 @@ export class TypeormExamRepository implements IExamRepository {
 
     const departmentIds = (course.departments ?? []).map((dept: { id: string }) => dept.id);
     const termSlotConflict = await this.hasTermSlotConflict(
-      input.slotId,
+      baseSlot.id,
       departmentIds,
       course.term,
       course.id,
@@ -324,6 +346,18 @@ export class TypeormExamRepository implements IExamRepository {
     );
     if (termSlotConflict) {
       throw new Error("TERM_SLOT_CONFLICT");
+    }
+    if (nextSlot && nextSlot.id !== baseSlot.id) {
+      const nextTermConflict = await this.hasTermSlotConflict(
+        nextSlot.id,
+        departmentIds,
+        course.term,
+        course.id,
+        id
+      );
+      if (nextTermConflict) {
+        throw new Error("TERM_SLOT_CONFLICT");
+      }
     }
 
     const studentCount = course.examSetting?.studentCount ?? 0;
@@ -355,7 +389,7 @@ export class TypeormExamRepository implements IExamRepository {
       const conflict = await this.repository
         .createQueryBuilder("exam")
         .innerJoin("exam.course", "course")
-        .where("exam.slot_id = :slotId", { slotId: input.slotId })
+        .where("exam.slot_id = :slotId", { slotId: baseSlot.id })
         .andWhere("course.instructor_id = :instructorId", {
           instructorId: course.instructor.id,
         })
@@ -366,22 +400,8 @@ export class TypeormExamRepository implements IExamRepository {
       if (conflict) {
         throw new Error("INSTRUCTOR_CONFLICT");
       }
-    }
-
-    if (needsNextSlot && nextSlot) {
-      await this.ensureRoomAvailable(nextSlot.id, room.id, id);
-      const nextTermConflict = await this.hasTermSlotConflict(
-        nextSlot.id,
-        departmentIds,
-        course.term,
-        course.id,
-        id
-      );
-      if (nextTermConflict) {
-        throw new Error("TERM_SLOT_CONFLICT");
-      }
-      if (course.instructor) {
-        const conflict = await this.repository
+      if (nextSlot && nextSlot.id !== baseSlot.id) {
+        const nextConflict = await this.repository
           .createQueryBuilder("exam")
           .innerJoin("exam.course", "course")
           .where("exam.slot_id = :slotId", { slotId: nextSlot.id })
@@ -391,17 +411,31 @@ export class TypeormExamRepository implements IExamRepository {
           .andWhere("course.id != :courseId", { courseId: course.id })
           .andWhere("exam.id != :examId", { examId: id })
           .getOne();
-        if (conflict) {
+        if (nextConflict) {
           throw new Error("INSTRUCTOR_CONFLICT");
         }
       }
+    }
+
+    if (needsNextSlot && nextSlot) {
+      const baseIgnoreId = baseSlot.id === slot.id ? id : baseExamId;
+      await this.ensureRoomAvailable(baseSlot.id, room.id, baseIgnoreId);
+      const followupExam = await this.repository.findOne({
+        where: { course: { id: course.id }, slot: { id: nextSlot.id } },
+        relations: { course: true, slot: true, room: true },
+      });
+      const followupIgnoreId = followupExam?.id;
+      await this.ensureRoomAvailable(nextSlot.id, room.id, followupIgnoreId);
+    } else {
+      const baseIgnoreId = baseSlot.id === slot.id ? id : baseExamId;
+      await this.ensureRoomAvailable(baseSlot.id, room.id, baseIgnoreId);
     }
 
     const warning = await this.getTermDayWarning(
       course.id,
       course.term,
       departmentIds,
-      slot.id,
+      baseSlot.id,
       id
     );
 
@@ -431,6 +465,17 @@ export class TypeormExamRepository implements IExamRepository {
           allocatedCount,
         });
         await this.repository.save(nextEntity);
+      }
+      if (baseSlot.id !== slot.id) {
+        const baseExam = await this.repository.findOne({
+          where: { course: { id: course.id }, slot: { id: baseSlot.id } },
+          relations: { course: true, slot: true, room: true },
+        });
+        if (baseExam) {
+          baseExam.room = room;
+          baseExam.allocatedCount = allocatedCount;
+          await this.repository.save(baseExam);
+        }
       }
     }
     return { exam: saved, warning };
