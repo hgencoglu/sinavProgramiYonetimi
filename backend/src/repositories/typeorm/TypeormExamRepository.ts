@@ -42,6 +42,30 @@ export class TypeormExamRepository implements IExamRepository {
     }
   }
 
+  private async getAllocatedTotal(
+    courseId: string,
+    slotStartTime?: string,
+    excludeExamId?: string
+  ): Promise<number> {
+    const qb = this.repository
+      .createQueryBuilder("exam")
+      .select("COALESCE(SUM(exam.allocated_count), 0)", "total")
+      .where("exam.course_id = :courseId", { courseId });
+
+    if (excludeExamId) {
+      qb.andWhere("exam.id != :examId", { examId: excludeExamId });
+    }
+
+    if (slotStartTime) {
+      qb.innerJoin("exam.slot", "slot").andWhere("slot.start_time = :startTime", {
+        startTime: slotStartTime,
+      });
+    }
+
+    const allocatedSum = await qb.getRawOne<{ total: string }>();
+    return Number(allocatedSum?.total ?? 0);
+  }
+
   private async hasTermSlotConflict(
     slotId: string,
     departmentIds: string[],
@@ -150,12 +174,10 @@ export class TypeormExamRepository implements IExamRepository {
     }
 
     if (studentCount > 0) {
-      const allocatedSum = await this.repository
-        .createQueryBuilder("exam")
-        .select("COALESCE(SUM(exam.allocated_count), 0)", "total")
-        .where("exam.course_id = :courseId", { courseId: course.id })
-        .getRawOne<{ total: string }>();
-      const totalAllocated = Number(allocatedSum?.total ?? 0);
+      const totalAllocated = await this.getAllocatedTotal(
+        course.id,
+        needsNextSlot ? slot.startTime : undefined
+      );
       const newTotal = totalAllocated + allocatedCount;
       // Toplam öğrenci sayısını aşmamalı (eşit olabilir)
       if (newTotal > studentCount) {
@@ -317,13 +339,11 @@ export class TypeormExamRepository implements IExamRepository {
     }
 
     if (studentCount > 0) {
-      const allocatedSum = await this.repository
-        .createQueryBuilder("exam")
-        .select("COALESCE(SUM(exam.allocated_count), 0)", "total")
-        .where("exam.course_id = :courseId", { courseId: course.id })
-        .andWhere("exam.id != :examId", { examId: id })
-        .getRawOne<{ total: string }>();
-      const totalAllocated = Number(allocatedSum?.total ?? 0);
+      const totalAllocated = await this.getAllocatedTotal(
+        course.id,
+        needsNextSlot ? slot.startTime : undefined,
+        id
+      );
       const newTotal = totalAllocated + allocatedCount;
       // Toplam öğrenci sayısını aşmamalı (eşit olabilir)
       if (newTotal > studentCount) {
