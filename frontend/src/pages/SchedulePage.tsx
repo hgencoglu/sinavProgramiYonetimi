@@ -488,7 +488,7 @@ export const SchedulePage = () => {
                 ))}
               </select>
             </label>
-            <div
+              <div
               className={`card-list ${isOverUnscheduled ? "drop-over" : ""}`}
               ref={setUnscheduledRef}
             >
@@ -497,8 +497,8 @@ export const SchedulePage = () => {
                   key={course.id}
                   id={`course:${course.id}`}
                   label={`${course.code} - ${course.name}${
-                    course.examSetting?.studentCount
-                      ? ` (${course.examSetting.studentCount})`
+                    course.examSetting
+                      ? ` (${course.examSetting.studentCount} öğrenci, ${course.examSetting.durationMinutes} dk)`
                       : ""
                   }`}
                   data={{ type: "course", courseId: course.id }}
