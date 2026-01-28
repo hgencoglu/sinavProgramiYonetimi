@@ -217,25 +217,56 @@ export const SchedulePage = () => {
         let left = remaining;
         const allocations: { roomId: string; allocatedCount: number }[] = [];
 
-        for (let i = 0; i < roomAllocations.length && left > 0; i++) {
+        console.log("Dağıtım başlangıcı:", {
+          remaining,
+          roomCount: roomAllocations.length,
+          rooms: roomAllocations.map((r) => ({
+            roomId: r.room.id,
+            capacity: r.room.capacity,
+            maxAllocation: r.maxAllocation,
+          })),
+        });
+
+        // Tüm derslikleri işle, son derslik hariç %90 kapasite kullan
+        for (let i = 0; i < roomAllocations.length; i++) {
           const { room: candidateRoom, maxAllocation } = roomAllocations[i];
+          const isLastRoom = i === roomAllocations.length - 1;
           
-          // Son derslikte kalan tüm öğrencileri yerleştir
-          if (i === roomAllocations.length - 1) {
+          if (isLastRoom) {
+            // Son derslikte kalan tüm öğrencileri yerleştir
+            console.log(`Son derslik (${i + 1}/${roomAllocations.length}):`, {
+              roomId: candidateRoom.id,
+              capacity: candidateRoom.capacity,
+              left,
+            });
             allocations.push({
               roomId: candidateRoom.id,
-              allocatedCount: left,
+              allocatedCount: Math.max(0, left), // Kalan tüm öğrenciler (en az 0)
             });
             break;
           }
 
           // Diğer dersliklerde maksimum %90 kapasiteyi kullan
-          const allocated = Math.min(maxAllocation, left);
-          allocations.push({
-            roomId: candidateRoom.id,
-            allocatedCount: allocated,
-          });
-          left -= allocated;
+          if (left > 0) {
+            const allocated = Math.min(maxAllocation, left);
+            console.log(`Derslik ${i + 1}/${roomAllocations.length}:`, {
+              roomId: candidateRoom.id,
+              capacity: candidateRoom.capacity,
+              maxAllocation,
+              allocated,
+              leftBefore: left,
+            });
+            allocations.push({
+              roomId: candidateRoom.id,
+              allocatedCount: allocated,
+            });
+            left -= allocated;
+            console.log(`  -> left after: ${left}`);
+          } else {
+            // Kalan öğrenci yoksa, son dersliğe geç
+            console.log(`Derslik ${i + 1}/${roomAllocations.length}: left = 0, son dersliğe geçiliyor`);
+            continue;
+          }
         }
 
         // Toplam kontrolü - allocations toplamı remaining'e eşit olmalı
