@@ -156,7 +156,16 @@ export class TypeormExamRepository implements IExamRepository {
         .where("exam.course_id = :courseId", { courseId: course.id })
         .getRawOne<{ total: string }>();
       const totalAllocated = Number(allocatedSum?.total ?? 0);
-      if (totalAllocated + allocatedCount > studentCount) {
+      const newTotal = totalAllocated + allocatedCount;
+      // Toplam öğrenci sayısını aşmamalı (eşit olabilir)
+      if (newTotal > studentCount) {
+        console.error("ALLOCATION_EXCEEDED kontrolü:", {
+          courseId: course.id,
+          studentCount,
+          totalAllocated,
+          allocatedCount,
+          newTotal,
+        });
         throw new Error("ALLOCATION_EXCEEDED");
       }
     }
@@ -315,7 +324,9 @@ export class TypeormExamRepository implements IExamRepository {
         .andWhere("exam.id != :examId", { examId: id })
         .getRawOne<{ total: string }>();
       const totalAllocated = Number(allocatedSum?.total ?? 0);
-      if (totalAllocated + allocatedCount > studentCount) {
+      const newTotal = totalAllocated + allocatedCount;
+      // Toplam öğrenci sayısını aşmamalı (eşit olabilir)
+      if (newTotal > studentCount) {
         throw new Error("ALLOCATION_EXCEEDED");
       }
     }

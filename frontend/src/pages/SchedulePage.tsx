@@ -238,21 +238,71 @@ export const SchedulePage = () => {
           left -= allocated;
         }
 
+        // Toplam kontrolü - allocations toplamı remaining'e eşit olmalı
+        const totalAllocated = allocations.reduce((sum, a) => sum + a.allocatedCount, 0);
+        console.log("Yerleştirme planı:", {
+          remaining,
+          totalAllocated,
+          allocations: allocations.map((a) => ({ roomId: a.roomId, count: a.allocatedCount })),
+          studentCount: totalStudents,
+          allocatedTotal,
+        });
+
+        if (totalAllocated !== remaining) {
+          console.warn("Yerleştirme toplamı uyuşmuyor:", { totalAllocated, remaining });
+          setError(`Yerleştirme toplamı uyuşmuyor: ${totalAllocated} != ${remaining}`);
+          return;
+        }
+
         // Tüm yerleştirmeleri yap
+        const errors: string[] = [];
+        let successCount = 0;
+        
         for (const allocation of allocations) {
-          const response = await apiService.createExam({
-            courseId,
-            slotId,
-            roomId: allocation.roomId,
-            allocatedCount: allocation.allocatedCount,
-          });
-          if (response.warning) {
-            setError(response.warning);
-            if (!warningShown) {
-              warningShown = true;
-              alert(response.warning);
+          try {
+            console.log("Sınav oluşturuluyor:", {
+              courseId,
+              slotId,
+              roomId: allocation.roomId,
+              allocatedCount: allocation.allocatedCount,
+            });
+            const response = await apiService.createExam({
+              courseId,
+              slotId,
+              roomId: allocation.roomId,
+              allocatedCount: allocation.allocatedCount,
+            });
+            successCount++;
+            console.log("Sınav oluşturuldu:", response);
+            if (response.warning) {
+              errors.push(response.warning);
+              if (!warningShown) {
+                warningShown = true;
+                alert(response.warning);
+              }
             }
+          } catch (err) {
+            const errorMessage = (err as Error).message;
+            console.error("Sınav oluşturma hatası:", {
+              errorMessage,
+              courseId,
+              slotId,
+              roomId: allocation.roomId,
+              allocatedCount: allocation.allocatedCount,
+            });
+            errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
+            // Hata olsa bile diğer yerleştirmeleri denemeye devam et
           }
+        }
+        
+        // Tüm işlemlerden sonra veriyi yenile
+        await loadData();
+        
+        if (errors.length > 0) {
+          setError(`${successCount}/${allocations.length} sınav oluşturuldu. Hatalar: ${errors.slice(0, 3).join(" | ")}`);
+        } else if (successCount > 0) {
+          // Başarılı mesaj göster
+          setError(null);
         }
       } else {
         // Tek derslik yeterli olduğunda da %90 kapasite kuralını uygula
