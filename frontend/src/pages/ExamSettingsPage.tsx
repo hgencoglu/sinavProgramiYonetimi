@@ -96,23 +96,35 @@ export const ExamSettingsPage = () => {
     }
   };
 
-  const selectedCourse = courses.find((course) => course.id === selectedCourseId);
-  const filteredCourses = courses.filter((course) => {
+  const sortedCourses = useMemo(
+    () =>
+      [...courses].sort((a, b) =>
+        a.code.localeCompare(b.code, "tr", { numeric: true, sensitivity: "base" })
+      ),
+    [courses]
+  );
+
+  const selectedCourse = sortedCourses.find((course) => course.id === selectedCourseId);
+
+  const filteredCourses = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    if (!query) {
-      return true;
-    }
-    const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
-    return [
-      course.code,
-      course.name,
-      ...departmentNames,
-      course.instructor?.firstName,
-      course.instructor?.lastName,
-    ]
-      .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(query));
-  });
+    const base = sortedCourses.filter((course) => {
+      if (!query) {
+        return true;
+      }
+      const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
+      return [
+        course.code,
+        course.name,
+        ...departmentNames,
+        course.instructor?.firstName,
+        course.instructor?.lastName,
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query));
+    });
+    return base;
+  }, [sortedCourses, searchTerm]);
 
   return (
     <div className="page">
@@ -125,7 +137,7 @@ export const ExamSettingsPage = () => {
               value={selectedCourseId}
               onChange={(event) => setSelectedCourseId(event.target.value)}
             >
-              {courses.map((course) => (
+              {sortedCourses.map((course) => (
                 <option key={course.id} value={course.id}>
                   {course.code} - {course.name}
                 </option>

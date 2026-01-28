@@ -48,6 +48,16 @@ export const SchedulePage = () => {
 
   const filteredSlots = useMemo(() => slots, [slots]);
 
+  const sortedDepartments = useMemo(
+    () => [...departments].sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    [departments]
+  );
+
+  const sortedRoomsForSelect = useMemo(
+    () => [...rooms].sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    [rooms]
+  );
+
   const filteredRooms = useMemo(() => {
     if (!selectedRoomId) {
       return rooms;
@@ -121,6 +131,11 @@ export const SchedulePage = () => {
       }
       return true;
     });
+
+    const sorted = [...filtered].sort((a, b) =>
+      a.code.localeCompare(b.code, "tr", { numeric: true, sensitivity: "base" })
+    );
+    return sorted;
   }, [courses, exams, selectedDepartmentId, selectedTerm]);
 
 
@@ -375,7 +390,7 @@ export const SchedulePage = () => {
 
   const getAvailableRoomsForExam = (exam: Exam) => {
     const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
-    return rooms.filter((room) => {
+    const available = rooms.filter((room) => {
       if (requiredRoomType && room.roomType !== requiredRoomType) {
         return false;
       }
@@ -390,6 +405,8 @@ export const SchedulePage = () => {
       }
       return room.capacity >= exam.allocatedCount;
     });
+
+    return available.sort((a, b) => a.name.localeCompare(b.name, "tr"));
   };
 
   const handleMoveExam = async () => {
@@ -467,7 +484,7 @@ export const SchedulePage = () => {
                 onChange={(event) => setSelectedDepartmentId(event.target.value)}
               >
                 <option value="">Tüm Bölümler</option>
-                {departments.map((department) => (
+                {sortedDepartments.map((department) => (
                   <option key={department.id} value={department.id}>
                     {department.name}
                   </option>
@@ -492,23 +509,28 @@ export const SchedulePage = () => {
               className={`card-list ${isOverUnscheduled ? "drop-over" : ""}`}
               ref={setUnscheduledRef}
             >
-              {unscheduledCourses.map((course) => (
-                <DraggableCard
-                  key={course.id}
-                  id={`course:${course.id}`}
-                  label={`${course.code} - ${course.name}${
-                    course.examSetting
-                      ? ` (${course.examSetting.studentCount} öğrenci, ${course.examSetting.durationMinutes} dk)`
-                      : ""
-                  }`}
-                  data={{ type: "course", courseId: course.id }}
-                  isSelected={selectedCourseId === course.id}
-                  onClick={() => {
-                    setSelectedCourseId(course.id);
-                    setSelectedExamId(null);
-                  }}
-                />
-              ))}
+              {unscheduledCourses.map((course) => {
+                const instructorName = course.instructor
+                  ? `${course.instructor.firstName} ${course.instructor.lastName}`
+                  : "Akademisyen yok";
+                const extra =
+                  course.examSetting && course.examSetting.studentCount !== null
+                    ? ` | ${course.examSetting.studentCount} öğrenci, ${course.examSetting.durationMinutes} dk`
+                    : "";
+                return (
+                  <DraggableCard
+                    key={course.id}
+                    id={`course:${course.id}`}
+                    label={`${course.code} - ${course.name} | ${instructorName}${extra}`}
+                    data={{ type: "course", courseId: course.id }}
+                    isSelected={selectedCourseId === course.id}
+                    onClick={() => {
+                      setSelectedCourseId(course.id);
+                      setSelectedExamId(null);
+                    }}
+                  />
+                );
+              })}
               {unscheduledCourses.length === 0 && <p>Tum dersler yerlesmis.</p>}
             </div>
           </aside>
@@ -522,7 +544,7 @@ export const SchedulePage = () => {
                   onChange={(event) => setSelectedRoomId(event.target.value)}
                 >
                   <option value="">Tüm Derslikler</option>
-                  {rooms.map((room) => (
+                  {sortedRoomsForSelect.map((room) => (
                     <option key={room.id} value={room.id}>
                       {room.name} ({room.capacity}) - {room.roomType}
                     </option>

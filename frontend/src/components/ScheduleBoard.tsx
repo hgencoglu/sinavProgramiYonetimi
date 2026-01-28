@@ -90,7 +90,15 @@ export const ScheduleBoard = ({
                 {exam ? (
                   <DraggableCard
                     id={`exam:${exam.id}`}
-                    label={`${exam.course.code} - ${exam.course.name}`}
+                    label={`${exam.course.code} - ${exam.course.name} | ${
+                      exam.course.instructor
+                        ? `${exam.course.instructor.firstName} ${exam.course.instructor.lastName}`
+                        : "Akademisyen yok"
+                    }${
+                      exam.course.examSetting
+                        ? ` | ${exam.allocatedCount} öğrenci, ${exam.course.examSetting.durationMinutes} dk`
+                        : ""
+                    }`}
                     data={{ type: "exam", examId: exam.id }}
                     className="exam-card"
                     isSelected={selectedExamId === exam.id}

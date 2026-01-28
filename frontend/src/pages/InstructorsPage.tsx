@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { apiService } from "../api/ApiService";
 import { Department, Instructor } from "../api/types";
 
@@ -179,6 +179,22 @@ export const InstructorsPage = () => {
     setCsvText(text);
   };
 
+  const sortedDepartments = useMemo(
+    () => [...departments].sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    [departments]
+  );
+
+  const sortedInstructors = useMemo(
+    () =>
+      [...instructors].sort((a, b) =>
+        `${a.lastName} ${a.firstName}`.localeCompare(
+          `${b.lastName} ${b.firstName}`,
+          "tr"
+        )
+      ),
+    [instructors]
+  );
+
   return (
     <div className="page">
       <h2>Akademisyen Bilgisi Girişi / Düzenleme</h2>
@@ -230,7 +246,7 @@ export const InstructorsPage = () => {
               required
             >
               <option value="">Seçiniz</option>
-              {departments.map((department) => (
+              {sortedDepartments.map((department) => (
                 <option key={department.id} value={department.id}>
                   {department.name}
                 </option>
@@ -248,7 +264,7 @@ export const InstructorsPage = () => {
       </form>
 
       <div className="list">
-        {instructors.map((instructor) => (
+        {sortedInstructors.map((instructor) => (
           <div key={instructor.id} className="list-item">
             <div>
               <strong>

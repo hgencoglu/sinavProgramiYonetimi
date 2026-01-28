@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { apiService } from "../api/ApiService";
 import { Room } from "../api/types";
 
@@ -166,6 +166,11 @@ export const RoomsPage = () => {
     setCsvText(text);
   };
 
+  const sortedRooms = useMemo(
+    () => [...rooms].sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    [rooms]
+  );
+
   return (
     <div className="page">
       <h2>Derslik Girişi / Düzenleme</h2>
@@ -222,7 +227,7 @@ export const RoomsPage = () => {
       </form>
 
       <div className="list">
-        {rooms.map((room) => (
+        {sortedRooms.map((room) => (
           <div key={room.id} className="list-item">
             <div>
               <strong>{room.name}</strong>

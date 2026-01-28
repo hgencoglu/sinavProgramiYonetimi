@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Instructor } from "../api/types";
 
@@ -220,22 +220,44 @@ export const CoursesPage = () => {
     setCsvText(text);
   };
 
-  const filteredCourses = courses.filter((course) => {
+  const sortedDepartments = useMemo(
+    () => [...departments].sort((a, b) => a.name.localeCompare(b.name, "tr")),
+    [departments]
+  );
+
+  const sortedInstructors = useMemo(
+    () =>
+      [...instructors].sort((a, b) =>
+        `${a.firstName} ${a.lastName}`.localeCompare(
+          `${b.firstName} ${b.lastName}`,
+          "tr"
+        )
+      ),
+    [instructors]
+  );
+
+  const filteredCourses = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    if (!query) {
-      return true;
-    }
-    const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
-    return [
-      course.code,
-      course.name,
-      ...departmentNames,
-      course.instructor?.firstName,
-      course.instructor?.lastName,
-    ]
-      .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(query));
-  });
+    const base = courses.filter((course) => {
+      if (!query) {
+        return true;
+      }
+      const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
+      return [
+        course.code,
+        course.name,
+        ...departmentNames,
+        course.instructor?.firstName,
+        course.instructor?.lastName,
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query));
+    });
+
+    return [...base].sort((a, b) =>
+      a.code.localeCompare(b.code, "tr", { numeric: true, sensitivity: "base" })
+    );
+  }, [courses, searchTerm]);
 
   return (
     <div className="page">
@@ -283,7 +305,7 @@ export const CoursesPage = () => {
               }
             >
               <option value="">Seçiniz</option>
-              {instructors.map((instructor) => (
+              {sortedInstructors.map((instructor) => (
                 <option key={instructor.id} value={instructor.id}>
                   {instructor.firstName} {instructor.lastName}
                 </option>
@@ -295,7 +317,7 @@ export const CoursesPage = () => {
         <div className="checkbox-row">
           <div className="checkbox-title">Bölümler</div>
           <div className="checkbox-list inline-list">
-            {departments.map((department) => (
+            {sortedDepartments.map((department) => (
               <label key={department.id} className="checkbox-item">
                 <input
                   type="checkbox"
