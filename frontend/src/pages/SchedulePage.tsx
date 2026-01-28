@@ -234,6 +234,9 @@ export const SchedulePage = () => {
           
           if (isLastRoom) {
             // Son derslikte kalan tüm öğrencileri yerleştir
+            if (left <= 0) {
+              break;
+            }
             console.log(`Son derslik (${i + 1}/${roomAllocations.length}):`, {
               roomId: candidateRoom.id,
               capacity: candidateRoom.capacity,
@@ -241,7 +244,7 @@ export const SchedulePage = () => {
             });
             allocations.push({
               roomId: candidateRoom.id,
-              allocatedCount: Math.max(0, left), // Kalan tüm öğrenciler (en az 0)
+              allocatedCount: left,
             });
             break;
           }
@@ -287,7 +290,7 @@ export const SchedulePage = () => {
 
         // Tüm yerleştirmeleri yap
         const errors: string[] = [];
-        let successCount = 0;
+        const createdExamIds: string[] = [];
         
         for (const allocation of allocations) {
           try {
@@ -303,7 +306,7 @@ export const SchedulePage = () => {
               roomId: allocation.roomId,
               allocatedCount: allocation.allocatedCount,
             });
-            successCount++;
+            createdExamIds.push(response.exam.id);
             console.log("Sınav oluşturuldu:", response);
             if (response.warning) {
               errors.push(response.warning);
@@ -322,7 +325,16 @@ export const SchedulePage = () => {
               allocatedCount: allocation.allocatedCount,
             });
             errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
-            // Hata olsa bile diğer yerleştirmeleri denemeye devam et
+            if (createdExamIds.length > 0) {
+              try {
+                await apiService.deleteExam(createdExamIds[0]);
+              } catch {
+                // rollback hatası gösterilmiyor
+              }
+            }
+            await loadData();
+            setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
+            return;
           }
         }
         
@@ -330,8 +342,8 @@ export const SchedulePage = () => {
         await loadData();
         
         if (errors.length > 0) {
-          setError(`${successCount}/${allocations.length} sınav oluşturuldu. Hatalar: ${errors.slice(0, 3).join(" | ")}`);
-        } else if (successCount > 0) {
+          setError(errors.slice(0, 3).join(" | "));
+        } else if (createdExamIds.length > 0) {
           // Başarılı mesaj göster
           setError(null);
         }

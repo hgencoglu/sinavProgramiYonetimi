@@ -125,7 +125,7 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("COURSE_SLOT_CONFLICT");
     }
 
-    const departmentIds = (course.departments ?? []).map((dept) => dept.id);
+    const departmentIds = (course.departments ?? []).map((dept: { id: string }) => dept.id);
     const termSlotConflict = await this.hasTermSlotConflict(
       input.slotId,
       departmentIds,
@@ -292,7 +292,7 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("COURSE_SLOT_CONFLICT");
     }
 
-    const departmentIds = (course.departments ?? []).map((dept) => dept.id);
+    const departmentIds = (course.departments ?? []).map((dept: { id: string }) => dept.id);
     const termSlotConflict = await this.hasTermSlotConflict(
       input.slotId,
       departmentIds,
@@ -422,12 +422,30 @@ export class TypeormExamRepository implements IExamRepository {
   }
 
   async deleteByCourseSlot(courseId: string, slotId: string): Promise<number> {
+    const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({ id: slotId });
+    const course = await AppDataSource.getRepository(Course).findOne({
+      where: { id: courseId },
+      relations: { examSetting: true },
+    });
+
+    const slotIds = [slotId];
+    if (slot && course) {
+      const slotDuration = this.toMinutes(slot.endTime) - this.toMinutes(slot.startTime);
+      const durationMinutes = course.examSetting?.durationMinutes ?? slotDuration;
+      if (durationMinutes > slotDuration) {
+        const nextSlot = await this.findNextSlot(slot.dayOfWeek, slot.endTime);
+        if (nextSlot) {
+          slotIds.push(nextSlot.id);
+        }
+      }
+    }
+
     const result = await this.repository
       .createQueryBuilder()
       .delete()
       .from(Exam)
       .where("course_id = :courseId", { courseId })
-      .andWhere("slot_id = :slotId", { slotId })
+      .andWhere("slot_id IN (:...slotIds)", { slotIds })
       .execute();
     return result.affected ?? 0;
   }
