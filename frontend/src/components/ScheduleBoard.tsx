@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Course, Exam, ExamSlot, Room } from "../api/types";
+import { Exam, ExamSlot, Room } from "../api/types";
 import { DraggableCard } from "./DraggableCard";
 
 interface ScheduleBoardProps {
@@ -40,6 +41,34 @@ export const ScheduleBoard = ({
   onExamSelect,
   onExamContextMenu,
 }: ScheduleBoardProps) => {
+  const [tooltipExamId, setTooltipExamId] = useState<string | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  const handleMouseEnter = (examId: string) => {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current);
+    }
+    hoverTimerRef.current = window.setTimeout(() => {
+      setTooltipExamId(examId);
+    }, 1000);
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setTooltipExamId(null);
+  };
+
+  const getOtherRooms = (exam: Exam) => {
+    return exams
+      .filter((item) => item.course.id === exam.course.id && item.slot.id === exam.slot.id)
+      .filter((item) => item.room.id !== exam.room.id)
+      .map((item) => item.room.name)
+      .sort((a, b) => a.localeCompare(b, "tr"));
+  };
+
   return (
     <div className="schedule-grid">
       <div className="grid-row">
@@ -94,7 +123,7 @@ export const ScheduleBoard = ({
                       exam.course.instructor
                         ? `${exam.course.instructor.firstName} ${exam.course.instructor.lastName}`
                         : "Akademisyen yok"
-                    }${
+                    } | Toplam: ${exam.course.examSetting?.studentCount ?? 0}${
                       exam.course.examSetting
                         ? ` | ${exam.allocatedCount} öğrenci, ${exam.course.examSetting.durationMinutes} dk`
                         : ""
@@ -104,7 +133,20 @@ export const ScheduleBoard = ({
                     isSelected={selectedExamId === exam.id}
                     onClick={() => onExamSelect(exam.id)}
                     onContextMenu={(event) => onExamContextMenu(event, exam.id)}
-                  />
+                    onMouseEnter={() => handleMouseEnter(exam.id)}
+                    onMouseLeave={handleMouseLeave}
+                  >
+                    {tooltipExamId === exam.id && (() => {
+                      const otherRooms = getOtherRooms(exam);
+                      return (
+                        <div className="exam-tooltip">
+                          {otherRooms.length > 0
+                            ? `Diğer derslikler: ${otherRooms.join(", ")}`
+                            : "Bu dersin sınavı sadece bu derslikte yapılıyor"}
+                        </div>
+                      );
+                    })()}
+                  </DraggableCard>
                 ) : (
                   <div className="cell-empty">Bos</div>
                 )}

@@ -1,6 +1,6 @@
 import { CSS } from "@dnd-kit/utilities";
 import { useDraggable } from "@dnd-kit/core";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 interface DraggableCardProps {
   id: string;
@@ -10,6 +10,9 @@ interface DraggableCardProps {
   isSelected?: boolean;
   onClick?: () => void;
   onContextMenu?: (event: React.MouseEvent<HTMLDivElement>) => void;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
+  children?: ReactNode;
 }
 
 export const DraggableCard = ({
@@ -20,6 +23,9 @@ export const DraggableCard = ({
   isSelected,
   onClick,
   onContextMenu,
+  onMouseEnter,
+  onMouseLeave,
+  children,
 }: DraggableCardProps) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id,
@@ -53,10 +59,13 @@ export const DraggableCard = ({
       {...attributes}
       onClick={handleClick}
       onContextMenu={onContextMenu}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
     >
       {/* Drag handle - listeners buraya uygulanıyor */}
       <div {...listeners} style={{ cursor: "grab", width: "100%", height: "100%" }}>
         {label}
+        {children}
       </div>
     </div>
   );

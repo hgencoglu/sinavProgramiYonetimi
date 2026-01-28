@@ -193,82 +193,142 @@ export const SchedulePage = () => {
           ? availableRooms
           : [room, ...availableRooms];
 
-        // Küçükten büyüğe sırala (kapasiteye göre)
-        const sortedRooms = [...allAvailableRooms].sort((a, b) => a.capacity - b.capacity);
-
-        // Her derslik için %90 kapasite hesapla (%10 boş kalacak)
-        const roomAllocations = sortedRooms.map((r) => ({
-          room: r,
-          maxAllocation: Math.floor(r.capacity * 0.9),
-        }));
-
-        // Toplam maksimum yerleştirme kapasitesini hesapla
-        const totalMaxCapacity = roomAllocations.reduce(
-          (sum, item) => sum + item.maxAllocation,
-          0
+        const autoConfirm = confirm(
+          "Derslik kapasitesi yeterli değil otomatik programlama yapılsın mı"
         );
+        let allocations: { roomId: string; allocatedCount: number }[] = [];
 
-        if (totalMaxCapacity < remaining) {
-          setError("Yeterli derslik kapasitesi bulunamadi");
-          return;
-        }
+        if (autoConfirm) {
+          // Küçükten büyüğe sırala (kapasiteye göre)
+          const sortedRooms = [...allAvailableRooms].sort((a, b) => a.capacity - b.capacity);
 
-        // Öğrencileri otomatik olarak dağıt
-        let left = remaining;
-        const allocations: { roomId: string; allocatedCount: number }[] = [];
+          // Her derslik için %90 kapasite hesapla (%10 boş kalacak)
+          const roomAllocations = sortedRooms.map((r) => ({
+            room: r,
+            maxAllocation: Math.floor(r.capacity * 0.9),
+          }));
 
-        console.log("Dağıtım başlangıcı:", {
-          remaining,
-          roomCount: roomAllocations.length,
-          rooms: roomAllocations.map((r) => ({
-            roomId: r.room.id,
-            capacity: r.room.capacity,
-            maxAllocation: r.maxAllocation,
-          })),
-        });
+          // Toplam maksimum yerleştirme kapasitesini hesapla
+          const totalMaxCapacity = roomAllocations.reduce(
+            (sum, item) => sum + item.maxAllocation,
+            0
+          );
 
-        // Tüm derslikleri işle, son derslik hariç %90 kapasite kullan
-        for (let i = 0; i < roomAllocations.length; i++) {
-          const { room: candidateRoom, maxAllocation } = roomAllocations[i];
-          const isLastRoom = i === roomAllocations.length - 1;
-          
-          if (isLastRoom) {
-            // Son derslikte kalan tüm öğrencileri yerleştir
-            if (left <= 0) {
-              break;
-            }
-            console.log(`Son derslik (${i + 1}/${roomAllocations.length}):`, {
-              roomId: candidateRoom.id,
-              capacity: candidateRoom.capacity,
-              left,
-            });
-            allocations.push({
-              roomId: candidateRoom.id,
-              allocatedCount: left,
-            });
-            break;
+          if (totalMaxCapacity < remaining) {
+            setError("Yeterli derslik kapasitesi bulunamadi");
+            return;
           }
 
-          // Diğer dersliklerde maksimum %90 kapasiteyi kullan
+          // Öğrencileri otomatik olarak dağıt
+          let left = remaining;
+
+          console.log("Dağıtım başlangıcı:", {
+            remaining,
+            roomCount: roomAllocations.length,
+            rooms: roomAllocations.map((r) => ({
+              roomId: r.room.id,
+              capacity: r.room.capacity,
+              maxAllocation: r.maxAllocation,
+            })),
+          });
+
+          // Tüm derslikleri işle, son derslik hariç %90 kapasite kullan
+          for (let i = 0; i < roomAllocations.length; i++) {
+            const { room: candidateRoom, maxAllocation } = roomAllocations[i];
+            const isLastRoom = i === roomAllocations.length - 1;
+
+            if (isLastRoom) {
+              // Son derslikte kalan tüm öğrencileri yerleştir
+              if (left <= 0) {
+                break;
+              }
+              console.log(`Son derslik (${i + 1}/${roomAllocations.length}):`, {
+                roomId: candidateRoom.id,
+                capacity: candidateRoom.capacity,
+                left,
+              });
+              allocations.push({
+                roomId: candidateRoom.id,
+                allocatedCount: left,
+              });
+              break;
+            }
+
+            // Diğer dersliklerde maksimum %90 kapasiteyi kullan
+            if (left > 0) {
+              const allocated = Math.min(maxAllocation, left);
+              console.log(`Derslik ${i + 1}/${roomAllocations.length}:`, {
+                roomId: candidateRoom.id,
+                capacity: candidateRoom.capacity,
+                maxAllocation,
+                allocated,
+                leftBefore: left,
+              });
+              allocations.push({
+                roomId: candidateRoom.id,
+                allocatedCount: allocated,
+              });
+              left -= allocated;
+              console.log(`  -> left after: ${left}`);
+            } else {
+              // Kalan öğrenci yoksa, son dersliğe geç
+              console.log(
+                `Derslik ${i + 1}/${roomAllocations.length}: left = 0, son dersliğe geçiliyor`
+              );
+              continue;
+            }
+          }
+        } else {
+          const sortedDesc = [...allAvailableRooms].sort((a, b) => b.capacity - a.capacity);
+          const minCount = (() => {
+            let left = remaining;
+            let count = 0;
+            for (const candidate of sortedDesc) {
+              count += 1;
+              left -= candidate.capacity;
+              if (left <= 0) {
+                return count;
+              }
+            }
+            return Infinity;
+          })();
+
+          if (!Number.isFinite(minCount)) {
+            setError("Yeterli derslik kapasitesi bulunamadi");
+            return;
+          }
+
+          const requested = prompt(`Kac derslige bolmek istiyorsunuz? (Min ${minCount})`);
+          if (requested === null) {
+            return;
+          }
+          const requestedCount = requested ? Number(requested) : minCount;
+          if (!Number.isFinite(requestedCount) || requestedCount < minCount) {
+            setError("Secilen derslik sayisi yeterli degil");
+            return;
+          }
+
+          const selectedRooms = sortedDesc.slice(
+            0,
+            Math.min(requestedCount, sortedDesc.length)
+          );
+          if (selectedRooms.length < requestedCount) {
+            setError("Yeterli bos derslik yok");
+            return;
+          }
+
+          let left = remaining;
+          allocations = selectedRooms
+            .map((candidateRoom) => {
+              const allocated = Math.min(candidateRoom.capacity, left);
+              left -= allocated;
+              return { roomId: candidateRoom.id, allocatedCount: allocated };
+            })
+            .filter((item) => item.allocatedCount > 0);
+
           if (left > 0) {
-            const allocated = Math.min(maxAllocation, left);
-            console.log(`Derslik ${i + 1}/${roomAllocations.length}:`, {
-              roomId: candidateRoom.id,
-              capacity: candidateRoom.capacity,
-              maxAllocation,
-              allocated,
-              leftBefore: left,
-            });
-            allocations.push({
-              roomId: candidateRoom.id,
-              allocatedCount: allocated,
-            });
-            left -= allocated;
-            console.log(`  -> left after: ${left}`);
-          } else {
-            // Kalan öğrenci yoksa, son dersliğe geç
-            console.log(`Derslik ${i + 1}/${roomAllocations.length}: left = 0, son dersliğe geçiliyor`);
-            continue;
+            setError("Yeterli derslik kapasitesi bulunamadi");
+            return;
           }
         }
 
