@@ -251,7 +251,7 @@ export const SchedulePage = () => {
         const isAutoAllocation = true;
         let allocations: { roomId: string; allocatedCount: number }[] = [];
 
-        if (autoConfirm) {
+        if (isAutoAllocation) {
           // Küçükten büyüğe sırala (kapasiteye göre)
           const sortedRooms = [...allAvailableRooms].sort((a, b) => a.capacity - b.capacity);
 
