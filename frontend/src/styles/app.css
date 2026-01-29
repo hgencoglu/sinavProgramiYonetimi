@@ -351,6 +351,7 @@ button.danger {
 .schedule-grid {
   display: grid;
   gap: 8px;
+  position: relative;
 }
 
 .grid-header {
@@ -385,6 +386,7 @@ button.danger {
   position: relative;
   cursor: pointer;
   z-index: 1;
+  overflow: visible;
 }
 
 .cell-over {
@@ -401,4 +403,6 @@ button.danger {
 
 .exam-card {
   background: #fef3c7;
+  position: relative;
+  z-index: 2;
 }
