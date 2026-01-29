@@ -12,6 +12,7 @@ export const SchedulePage = () => {
   const [slots, setSlots] = useState<ExamSlot[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
   const [selectedTerm, setSelectedTerm] = useState<string>("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
@@ -46,6 +47,15 @@ export const SchedulePage = () => {
   useEffect(() => {
     loadData().catch((err) => setError((err as Error).message));
   }, []);
+
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => {
+        setToast(null);
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
 
   const filteredSlots = useMemo(() => slots, [slots]);
 
@@ -152,7 +162,7 @@ export const SchedulePage = () => {
 
       const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
       if (requiredRoomType && room.roomType !== requiredRoomType) {
-        setError("Bu ders icin gerekli derslik turu uygun degil");
+        setToast("Bu ders icin gerekli derslik turu uygun degil");
         return;
       }
 
@@ -388,7 +398,11 @@ export const SchedulePage = () => {
               roomId: allocation.roomId,
               allocatedCount: allocation.allocatedCount,
             });
-            errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
+            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+              setToast(errorMessage);
+            } else {
+              errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
+            }
             if (createdExamIds.length > 0) {
               try {
                 await apiService.deleteExam(createdExamIds[0]);
@@ -421,20 +435,36 @@ export const SchedulePage = () => {
           allocatedCount = Math.min(remaining, maxAllocation);
         }
         
-        const response = await apiService.createExam({
-          courseId,
-          slotId,
-          roomId,
-          allocatedCount,
-        });
-        if (response.warning) {
-          setError(response.warning);
-          alert(response.warning);
+        try {
+          const response = await apiService.createExam({
+            courseId,
+            slotId,
+            roomId,
+            allocatedCount,
+          });
+          if (response.warning) {
+            setError(response.warning);
+            alert(response.warning);
+          }
+        } catch (err) {
+          const errorMessage = (err as Error).message;
+          if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+            setToast(errorMessage);
+            return;
+          } else {
+            setError(errorMessage);
+            return;
+          }
         }
       }
       await loadData();
     } catch (err) {
-      setError((err as Error).message);
+      const errorMessage = (err as Error).message;
+      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+        setToast(errorMessage);
+      } else {
+        setError(errorMessage);
+      }
     }
   };
 
@@ -457,7 +487,12 @@ export const SchedulePage = () => {
       }
       await loadData();
     } catch (err) {
-      setError((err as Error).message);
+      const errorMessage = (err as Error).message;
+      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+        setToast(errorMessage);
+      } else {
+        setError(errorMessage);
+      }
     }
   };
 
@@ -601,7 +636,12 @@ export const SchedulePage = () => {
       await loadData();
       setMoveDialog(null);
     } catch (err) {
-      setError((err as Error).message);
+      const errorMessage = (err as Error).message;
+      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+        setToast(errorMessage);
+      } else {
+        setError(errorMessage);
+      }
     }
   };
 
@@ -638,7 +678,7 @@ export const SchedulePage = () => {
     <div className="page">
       <h2>Sınav Programı (Sürükle - Bırak)</h2>
 
-
+      {toast && <div className="toast">{toast}</div>}
       {error && <div className="error">{error}</div>}
 
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>

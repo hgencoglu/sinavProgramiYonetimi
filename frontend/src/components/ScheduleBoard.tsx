@@ -62,8 +62,11 @@ export const ScheduleBoard = ({
   };
 
   const getOtherRooms = (exam: Exam) => {
+    if (!exam.sessionId) {
+      return [];
+    }
     return exams
-      .filter((item) => item.course.id === exam.course.id && item.slot.id === exam.slot.id)
+      .filter((item) => item.sessionId === exam.sessionId)
       .filter((item) => item.room.id !== exam.room.id)
       .map((item) => item.room.name)
       .sort((a, b) => a.localeCompare(b, "tr"));
