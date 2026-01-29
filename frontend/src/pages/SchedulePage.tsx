@@ -28,6 +28,10 @@ export const SchedulePage = () => {
     examId: string;
     roomId: string;
   } | null>(null);
+  const [allocationResult, setAllocationResult] = useState<{
+    courseName: string;
+    allocations: { roomName: string; allocatedCount: number }[];
+  } | null>(null);
 
   const loadData = async () => {
     const [courseData, departmentData, roomData, slotData, examData] = await Promise.all([
@@ -207,6 +211,7 @@ export const SchedulePage = () => {
         const autoConfirm = confirm(
           "Derslik kapasitesi yeterli değil otomatik programlama yapılsın mı"
         );
+        const isAutoAllocation = autoConfirm;
         let allocations: { roomId: string; allocatedCount: number }[] = [];
 
         if (autoConfirm) {
@@ -424,6 +429,20 @@ export const SchedulePage = () => {
         } else if (createdExamIds.length > 0) {
           // Başarılı mesaj göster
           setError(null);
+          // Otomatik programlama yapıldıysa popup göster
+          if (isAutoAllocation && allocations.length > 0) {
+            const allocationDetails = allocations.map((alloc) => {
+              const room = rooms.find((r) => r.id === alloc.roomId);
+              return {
+                roomName: room?.name || "Bilinmeyen derslik",
+                allocatedCount: alloc.allocatedCount,
+              };
+            });
+            setAllocationResult({
+              courseName: `${course.code} - ${course.name}`,
+              allocations: allocationDetails,
+            });
+          }
         }
       } else {
         // Tek derslik yeterli olduğunda da %90 kapasite kuralını uygula
@@ -832,6 +851,32 @@ export const SchedulePage = () => {
                   onClick={() => setDeleteDialog(null)}
                 >
                   Vazgeç
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {allocationResult && (
+          <div className="modal-backdrop">
+            <div className="modal card">
+              <h3>Otomatik Programlama Sonucu</h3>
+              <p className="muted">
+                <strong>{allocationResult.courseName}</strong> dersi aşağıdaki dersliklere yerleştirildi:
+              </p>
+              <ul style={{ listStyle: "none", padding: 0, margin: "16px 0" }}>
+                {allocationResult.allocations.map((alloc, index) => (
+                  <li key={index} style={{ padding: "8px 0", borderBottom: "1px solid #e2e8f0" }}>
+                    <strong>{alloc.roomName}</strong>: {alloc.allocatedCount} öğrenci
+                  </li>
+                ))}
+              </ul>
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={() => setAllocationResult(null)}
+                >
+                  Kapat
                 </button>
               </div>
             </div>
