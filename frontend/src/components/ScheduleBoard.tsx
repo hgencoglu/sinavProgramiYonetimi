@@ -122,7 +122,7 @@ export const ScheduleBoard = ({
                 {exam ? (
                   <DraggableCard
                     id={`exam:${exam.id}`}
-                    label={`${exam.course.code} - ${exam.course.name} | ${
+                    label={`${exam.course.departmentShortCode}-${exam.course.courseCode} - ${exam.course.name} | ${
                       exam.course.instructor
                         ? `${exam.course.instructor.firstName} ${exam.course.instructor.lastName}`
                         : "Akademisyen yok"

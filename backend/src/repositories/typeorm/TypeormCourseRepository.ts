@@ -11,7 +11,7 @@ export class TypeormCourseRepository implements ICourseRepository {
   async findAll(): Promise<Course[]> {
     return this.repository.find({
       relations: { instructor: true, departments: true, examSetting: true },
-      order: { code: "ASC" },
+      order: { departmentShortCode: "ASC", courseCode: "ASC" },
     });
   }
 
@@ -47,7 +47,8 @@ export class TypeormCourseRepository implements ICourseRepository {
       : null;
 
     const entity = this.repository.create({
-      code: input.code,
+      departmentShortCode: input.departmentShortCode,
+      courseCode: input.courseCode,
       name: input.name,
       term: input.term,
       departments,
@@ -82,7 +83,8 @@ export class TypeormCourseRepository implements ICourseRepository {
 
     const entity = await this.repository.preload({
       id,
-      code: input.code,
+      departmentShortCode: input.departmentShortCode,
+      courseCode: input.courseCode,
       name: input.name,
       term: input.term,
       departments,

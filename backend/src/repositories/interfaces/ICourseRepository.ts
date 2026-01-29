@@ -1,7 +1,8 @@
 import { Course } from "../../entities/Course";
 
 export interface CourseInput {
-  code: string;
+  departmentShortCode: string;
+  courseCode: string;
   name: string;
   term: number;
   departmentIds?: string[];

@@ -13,7 +13,8 @@ export const CoursesPage = () => {
   const [csvLoading, setCsvLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [form, setForm] = useState({
-    code: "",
+    departmentShortCode: "",
+    courseCode: "",
     name: "",
     term: 1,
     departmentIds: [] as string[],
@@ -38,7 +39,8 @@ export const CoursesPage = () => {
   const resetForm = () => {
     setSelectedId(null);
     setForm({
-      code: "",
+      departmentShortCode: "",
+      courseCode: "",
       name: "",
       term: 1,
       departmentIds: [],
@@ -56,7 +58,8 @@ export const CoursesPage = () => {
       }
       if (selectedId) {
         await apiService.updateCourse(selectedId, {
-          code: form.code,
+          departmentShortCode: form.departmentShortCode,
+          courseCode: form.courseCode,
           name: form.name,
           term: form.term,
           departmentIds: form.departmentIds,
@@ -64,7 +67,8 @@ export const CoursesPage = () => {
         });
       } else {
         await apiService.createCourse({
-          code: form.code,
+          departmentShortCode: form.departmentShortCode,
+          courseCode: form.courseCode,
           name: form.name,
           term: form.term,
           departmentIds: form.departmentIds,
@@ -81,7 +85,8 @@ export const CoursesPage = () => {
   const handleEdit = (course: Course) => {
     setSelectedId(course.id);
     setForm({
-      code: course.code,
+      departmentShortCode: course.departmentShortCode,
+      courseCode: course.courseCode,
       name: course.name,
       term: course.term,
       departmentIds:
@@ -162,6 +167,16 @@ export const CoursesPage = () => {
           continue;
         }
 
+        // Parse code: assume format like "BİLM-101" or "BİLM 101"
+        const codeParts = code.split(/[- ]/);
+        const departmentShortCode = codeParts[0]?.trim() || "";
+        const courseCode = codeParts.slice(1).join("-").trim() || codeParts[0]?.trim() || "";
+
+        if (!departmentShortCode || !courseCode) {
+          errors.push(`Gecersiz ders kodu: ${code}`);
+          continue;
+        }
+
         const term = Number(termRaw);
         if (!Number.isInteger(term) || term < 1 || term > 8) {
           errors.push(`Gecersiz donem: ${termRaw}`);
@@ -185,7 +200,8 @@ export const CoursesPage = () => {
 
         try {
           await apiService.createCourse({
-            code,
+            departmentShortCode,
+            courseCode,
             name,
             term,
             departmentIds: [department.id],
@@ -243,8 +259,11 @@ export const CoursesPage = () => {
         return true;
       }
       const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
+      const fullCode = `${course.departmentShortCode}-${course.courseCode}`;
       return [
-        course.code,
+        fullCode,
+        course.departmentShortCode,
+        course.courseCode,
         course.name,
         ...departmentNames,
         course.instructor?.firstName,
@@ -254,9 +273,11 @@ export const CoursesPage = () => {
         .some((value) => String(value).toLowerCase().includes(query));
     });
 
-    return [...base].sort((a, b) =>
-      a.code.localeCompare(b.code, "tr", { numeric: true, sensitivity: "base" })
-    );
+    return [...base].sort((a, b) => {
+      const codeA = `${a.departmentShortCode}-${a.courseCode}`;
+      const codeB = `${b.departmentShortCode}-${b.courseCode}`;
+      return codeA.localeCompare(codeB, "tr", { numeric: true, sensitivity: "base" });
+    });
   }, [courses, searchTerm]);
 
   return (
@@ -265,10 +286,18 @@ export const CoursesPage = () => {
       <form className="card form" onSubmit={handleSubmit}>
         <div className="form-grid">
           <label>
+            Bölüm Kısaltması
+            <input
+              value={form.departmentShortCode}
+              onChange={(event) => setForm({ ...form, departmentShortCode: event.target.value })}
+              required
+            />
+          </label>
+          <label>
             Ders Kodu
             <input
-              value={form.code}
-              onChange={(event) => setForm({ ...form, code: event.target.value })}
+              value={form.courseCode}
+              onChange={(event) => setForm({ ...form, courseCode: event.target.value })}
               required
             />
           </label>
@@ -359,7 +388,7 @@ export const CoursesPage = () => {
             <div key={course.id} className="list-item">
               <div>
                 <strong>
-                  {departmentAbbrevs} - {course.code} - {course.name} - {course.term}. dönem - {instructorName}
+                  {departmentAbbrevs} - {course.departmentShortCode}-{course.courseCode} - {course.name} - {course.term}. dönem - {instructorName}
                 </strong>
               </div>
               <div className="actions">

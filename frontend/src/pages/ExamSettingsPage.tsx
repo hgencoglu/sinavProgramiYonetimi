@@ -98,9 +98,11 @@ export const ExamSettingsPage = () => {
 
   const sortedCourses = useMemo(
     () =>
-      [...courses].sort((a, b) =>
-        a.code.localeCompare(b.code, "tr", { numeric: true, sensitivity: "base" })
-      ),
+      [...courses].sort((a, b) => {
+        const codeA = `${a.departmentShortCode}-${a.courseCode}`;
+        const codeB = `${b.departmentShortCode}-${b.courseCode}`;
+        return codeA.localeCompare(codeB, "tr", { numeric: true, sensitivity: "base" });
+      }),
     [courses]
   );
 
@@ -113,8 +115,11 @@ export const ExamSettingsPage = () => {
         return true;
       }
       const departmentNames = course.departments?.map((dept) => dept.name) ?? [];
+      const fullCode = `${course.departmentShortCode}-${course.courseCode}`;
       return [
-        course.code,
+        fullCode,
+        course.departmentShortCode,
+        course.courseCode,
         course.name,
         ...departmentNames,
         course.instructor?.firstName,
@@ -139,7 +144,7 @@ export const ExamSettingsPage = () => {
             >
               {sortedCourses.map((course) => (
                 <option key={course.id} value={course.id}>
-                  {course.code} - {course.name}
+                  {course.departmentShortCode}-{course.courseCode} - {course.name}
                 </option>
               ))}
             </select>
@@ -212,7 +217,7 @@ export const ExamSettingsPage = () => {
           <div key={course.id} className="list-item">
             <div>
               <strong>
-                {course.code} - {course.name}
+                {course.departmentShortCode}-{course.courseCode} - {course.name}
               </strong>
               <div className="muted">
                 {(course.departments ?? []).map((dept) => dept.name).join(", ")} |{" "}

@@ -148,9 +148,11 @@ export const SchedulePage = () => {
       return true;
     });
 
-    const sorted = [...departmentAndTermFiltered].sort((a, b) =>
-      a.code.localeCompare(b.code, "tr", { numeric: true, sensitivity: "base" })
-    );
+    const sorted = [...departmentAndTermFiltered].sort((a, b) => {
+      const codeA = `${a.departmentShortCode}-${a.courseCode}`;
+      const codeB = `${b.departmentShortCode}-${b.courseCode}`;
+      return codeA.localeCompare(codeB, "tr", { numeric: true, sensitivity: "base" });
+    });
     return sorted;
   }, [courses, exams, selectedDepartmentId, selectedTerm]);
 
@@ -476,7 +478,7 @@ export const SchedulePage = () => {
               };
             });
             setAllocationResult({
-              courseName: `${course.code} - ${course.name}`,
+              courseName: `${course.departmentShortCode}-${course.courseCode} - ${course.name}`,
               allocations: allocationDetails,
             });
           }
@@ -797,7 +799,7 @@ export const SchedulePage = () => {
                   <div key={course.id} style={{ position: "relative" }}>
                     <DraggableCard
                       id={`course:${course.id}`}
-                      label={`${course.code} - ${course.name} | ${instructorName}${extra}`}
+                      label={`${course.departmentShortCode}-${course.courseCode} - ${course.name} | ${instructorName}${extra}`}
                       data={{ type: "course", courseId: course.id }}
                       isSelected={selectedCourseId === course.id}
                       onClick={() => {

@@ -88,7 +88,8 @@ export class ApiService {
   }
 
   createCourse(input: {
-    code: string;
+    departmentShortCode: string;
+    courseCode: string;
     name: string;
     term: number;
     departmentIds?: string[];
@@ -103,7 +104,8 @@ export class ApiService {
   updateCourse(
     id: string,
     input: {
-      code: string;
+      departmentShortCode: string;
+      courseCode: string;
       name: string;
       term: number;
       departmentIds?: string[];

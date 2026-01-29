@@ -15,7 +15,8 @@ export interface Instructor {
 
 export interface Course {
   id: string;
-  code: string;
+  departmentShortCode: string;
+  courseCode: string;
   name: string;
   term: number;
   departments?: Department[];
