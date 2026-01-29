@@ -10,6 +10,8 @@ export const InstructorsPage = () => {
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvText, setCsvText] = useState("");
   const [csvLoading, setCsvLoading] = useState(false);
+  const [sortField, setSortField] = useState<"firstName" | "lastName" | "email" | "department">("firstName");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -184,16 +186,36 @@ export const InstructorsPage = () => {
     [departments]
   );
 
-  const sortedInstructors = useMemo(
-    () =>
-      [...instructors].sort((a, b) =>
-        `${a.firstName} ${a.lastName}`.localeCompare(
-          `${b.firstName} ${b.lastName}`,
-          "tr"
-        )
-      ),
-    [instructors]
-  );
+  const handleSort = (field: "firstName" | "lastName" | "email" | "department") => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  const sortedInstructors = useMemo(() => {
+    const sorted = [...instructors].sort((a, b) => {
+      let comparison = 0;
+      switch (sortField) {
+        case "firstName":
+          comparison = a.firstName.localeCompare(b.firstName, "tr");
+          break;
+        case "lastName":
+          comparison = a.lastName.localeCompare(b.lastName, "tr");
+          break;
+        case "email":
+          comparison = a.email.localeCompare(b.email, "tr");
+          break;
+        case "department":
+          comparison = a.department.name.localeCompare(b.department.name, "tr");
+          break;
+      }
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
+    return sorted;
+  }, [instructors, sortField, sortDirection]);
 
   return (
     <div className="page">
@@ -263,30 +285,67 @@ export const InstructorsPage = () => {
         </div>
       </form>
 
-      <div className="list">
-        {sortedInstructors.map((instructor) => (
-          <div key={instructor.id} className="list-item">
-            <div>
-              <strong>
-                {instructor.firstName} {instructor.lastName}
-              </strong>
-              <div className="muted">
-                {instructor.department.name} | {instructor.email}
-              </div>
-            </div>
-            <div className="actions">
-              <button className="secondary" onClick={() => handleEdit(instructor)}>
-                Düzenle
-              </button>
-              <button
-                className="danger"
-                onClick={() => handleDelete(instructor.id)}
+      <div className="table-container">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("firstName")}
+                style={{ cursor: "pointer" }}
               >
-                Sil
-              </button>
-            </div>
-          </div>
-        ))}
+                Ad {sortField === "firstName" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("lastName")}
+                style={{ cursor: "pointer" }}
+              >
+                Soyad {sortField === "lastName" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("email")}
+                style={{ cursor: "pointer" }}
+              >
+                E-posta {sortField === "email" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th>Telefon</th>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("department")}
+                style={{ cursor: "pointer" }}
+              >
+                Bölüm {sortField === "department" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th>İşlemler</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sortedInstructors.map((instructor) => (
+              <tr key={instructor.id}>
+                <td>{instructor.firstName}</td>
+                <td>{instructor.lastName}</td>
+                <td>{instructor.email}</td>
+                <td>{instructor.phone || "-"}</td>
+                <td>{instructor.department.name}</td>
+                <td>
+                  <div className="actions" style={{ display: "flex", gap: "8px" }}>
+                    <button className="secondary" onClick={() => handleEdit(instructor)}>
+                      Düzenle
+                    </button>
+                    <button
+                      className="danger"
+                      onClick={() => handleDelete(instructor.id)}
+                    >
+                      Sil
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       <div className="card form">

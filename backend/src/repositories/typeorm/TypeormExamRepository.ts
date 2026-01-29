@@ -120,7 +120,7 @@ export class TypeormExamRepository implements IExamRepository {
 
   async findAll(): Promise<Exam[]> {
     return this.repository.find({
-      relations: { course: { examSetting: true, instructor: true }, slot: true, room: true },
+      relations: { course: { examSetting: true, instructor: true, departments: true }, slot: true, room: true },
       order: { slot: { dayOfWeek: "ASC", startTime: "ASC" } },
     });
   }
@@ -128,7 +128,7 @@ export class TypeormExamRepository implements IExamRepository {
   async findById(id: string): Promise<Exam | null> {
     return this.repository.findOne({
       where: { id },
-      relations: { course: { examSetting: true, instructor: true }, slot: true, room: true },
+      relations: { course: { examSetting: true, instructor: true, departments: true }, slot: true, room: true },
     });
   }
 

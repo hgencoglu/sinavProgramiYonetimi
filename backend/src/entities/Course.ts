@@ -19,10 +19,10 @@ export class Course {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
-  @Column({ type: "varchar", length: 20 })
+  @Column({ type: "varchar", length: 20, name: "department_short_code" })
   departmentShortCode!: string;
 
-  @Column({ type: "varchar", length: 50 })
+  @Column({ type: "varchar", length: 50, name: "course_code" })
   courseCode!: string;
 
   @Column({ type: "varchar", length: 200 })

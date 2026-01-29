@@ -12,7 +12,7 @@ export class TypeormExamSettingRepository implements IExamSettingRepository {
   findAll(): Promise<ExamSetting[]> {
     return this.repository.find({
       relations: { course: true },
-      order: { course: { code: "ASC" } },
+      order: { course: { departmentShortCode: "ASC", courseCode: "ASC" } },
     });
   }
 
