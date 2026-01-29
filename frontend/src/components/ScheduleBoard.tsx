@@ -65,11 +65,12 @@ export const ScheduleBoard = ({
     if (!exam.sessionId) {
       return [];
     }
-    return exams
+    const otherRooms = exams
       .filter((item) => item.sessionId === exam.sessionId)
       .filter((item) => item.room.id !== exam.room.id)
       .map((item) => item.room.name)
       .sort((a, b) => a.localeCompare(b, "tr"));
+    return otherRooms;
   };
 
   return (

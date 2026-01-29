@@ -184,6 +184,9 @@ export const SchedulePage = () => {
         return;
       }
 
+      // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
+      const existingSessionId = courseExams[0]?.sessionId ?? null;
+
       const totalStudents = course.examSetting?.studentCount ?? 0;
       const allocatedTotal = courseExams.reduce(
         (sum, exam) => sum + (exam.allocatedCount ?? 0),
@@ -211,6 +214,7 @@ export const SchedulePage = () => {
             slotId,
             roomId,
             allocatedCount,
+            sessionId: existingSessionId ?? undefined,
           });
           if (response.warning) {
             setError(response.warning);
@@ -245,6 +249,7 @@ export const SchedulePage = () => {
           slotId,
           roomId,
           allocatedCount,
+          sessionId: existingSessionId ?? undefined,
         });
         if (response.warning) {
           setError(response.warning);
@@ -299,8 +304,36 @@ export const SchedulePage = () => {
 
     const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
     
+    // Kursun bölüm ID'lerini al
+    const courseDepartmentIds = course.departments?.map((dept) => dept.id) ?? [];
+    
     // Tüm uygun slotları ve derslikleri bul
     const availableSlots = slots.filter((slot) => {
+      // Aynı bölüm ve dönemde aynı gün başka sınav var mı kontrol et
+      if (courseDepartmentIds.length > 0) {
+        const hasSameDayConflict = exams.some((exam) => {
+          // Kendi dersinin exam'larını hariç tut
+          if (exam.course.id === courseId) return false;
+          
+          // Aynı gün mü?
+          if (exam.slot.dayOfWeek !== slot.dayOfWeek) return false;
+          
+          // Aynı dönem mi?
+          if (exam.course.term !== course.term) return false;
+          
+          // Aynı bölümlerden biri mi?
+          const examDepartmentIds = exam.course.departments?.map((dept) => dept.id) ?? [];
+          const hasCommonDepartment = courseDepartmentIds.some((deptId) =>
+            examDepartmentIds.includes(deptId)
+          );
+          
+          return hasCommonDepartment;
+        });
+        
+        // Eğer aynı gün başka sınav varsa, bu slot'u atla
+        if (hasSameDayConflict) return false;
+      }
+      
       // Bu slot için uygun derslik var mı kontrol et
       return rooms.some((room) => {
         const occupied = exams.some(
