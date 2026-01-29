@@ -23,6 +23,11 @@ export const SchedulePage = () => {
     x: number;
     y: number;
   } | null>(null);
+  const [courseContextMenu, setCourseContextMenu] = useState<{
+    courseId: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ examId: string } | null>(null);
   const [moveDialog, setMoveDialog] = useState<{
     examId: string;
@@ -32,7 +37,6 @@ export const SchedulePage = () => {
     courseName: string;
     allocations: { roomName: string; allocatedCount: number }[];
   } | null>(null);
-  const [autoAllocateCourses, setAutoAllocateCourses] = useState<Set<string>>(new Set());
 
   const loadData = async () => {
     const [courseData, departmentData, roomData, slotData, examData] = await Promise.all([
@@ -192,305 +196,13 @@ export const SchedulePage = () => {
       }
 
       if (totalStudents > 0 && room.capacity < remaining) {
-        // Checkbox seçiliyse otomatik yerleştirme yap
-        const isAutoAllocationEnabled = autoAllocateCourses.has(courseId);
+        // Manuel yerleştirme: Sadece bu dersliğe sığan kadar öğrenci yerleştir
+        const maxAllocation = Math.floor(room.capacity * 0.9);
+        const allocatedCount = Math.min(remaining, maxAllocation);
         
-        if (!isAutoAllocationEnabled) {
-          // Manuel yerleştirme: Sadece bu dersliğe sığan kadar öğrenci yerleştir
-          const maxAllocation = Math.floor(room.capacity * 0.9);
-          const allocatedCount = Math.min(remaining, maxAllocation);
-          
-          if (allocatedCount <= 0) {
-            setError("Derslik kapasitesi yetersiz");
-            return;
-          }
-          
-          try {
-            const response = await apiService.createExam({
-              courseId,
-              slotId,
-              roomId,
-              allocatedCount,
-            });
-            if (response.warning) {
-              setError(response.warning);
-              alert(response.warning);
-            }
-            await loadData();
-            return;
-          } catch (err) {
-            const errorMessage = (err as Error).message;
-            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-              setToast(errorMessage);
-              return;
-            } else {
-              setError(errorMessage);
-              return;
-            }
-          }
-        }
-        
-        // Otomatik yerleştirme (checkbox seçiliyse)
-        // Uygun derslikleri bul
-        const availableRooms = rooms.filter((candidate) => {
-          const occupied = exams.some(
-            (exam) => exam.slot.id === slotId && exam.room.id === candidate.id
-          );
-          if (occupied) {
-            return false;
-          }
-          if (requiredRoomType && candidate.roomType !== requiredRoomType) {
-            return false;
-          }
-          return true;
-        });
-
-        // Seçili dersliği de ekle (eğer uygun değilse zaten filtrelenmiş)
-        const allAvailableRooms = availableRooms.some((r) => r.id === room.id)
-          ? availableRooms
-          : [room, ...availableRooms];
-
-        const isAutoAllocation = true;
-        let allocations: { roomId: string; allocatedCount: number }[] = [];
-
-        if (isAutoAllocation) {
-          // Küçükten büyüğe sırala (kapasiteye göre)
-          const sortedRooms = [...allAvailableRooms].sort((a, b) => a.capacity - b.capacity);
-
-          // Her derslik için %90 kapasite hesapla (%10 boş kalacak)
-          const roomAllocations = sortedRooms.map((r) => ({
-            room: r,
-            maxAllocation: Math.floor(r.capacity * 0.9),
-          }));
-
-          // Toplam maksimum yerleştirme kapasitesini hesapla
-          const totalMaxCapacity = roomAllocations.reduce(
-            (sum, item) => sum + item.maxAllocation,
-            0
-          );
-
-          if (totalMaxCapacity < remaining) {
-            setError("Yeterli derslik kapasitesi bulunamadi");
-            return;
-          }
-
-          // Öğrencileri otomatik olarak dağıt
-          let left = remaining;
-
-          console.log("Dağıtım başlangıcı:", {
-            remaining,
-            roomCount: roomAllocations.length,
-            rooms: roomAllocations.map((r) => ({
-              roomId: r.room.id,
-              capacity: r.room.capacity,
-              maxAllocation: r.maxAllocation,
-            })),
-          });
-
-          // Tüm derslikleri işle, son derslik hariç %90 kapasite kullan
-          for (let i = 0; i < roomAllocations.length; i++) {
-            const { room: candidateRoom, maxAllocation } = roomAllocations[i];
-            const isLastRoom = i === roomAllocations.length - 1;
-
-            if (isLastRoom) {
-              // Son derslikte kalan tüm öğrencileri yerleştir
-              if (left <= 0) {
-                break;
-              }
-              console.log(`Son derslik (${i + 1}/${roomAllocations.length}):`, {
-                roomId: candidateRoom.id,
-                capacity: candidateRoom.capacity,
-                left,
-              });
-              allocations.push({
-                roomId: candidateRoom.id,
-                allocatedCount: left,
-              });
-              break;
-            }
-
-            // Diğer dersliklerde maksimum %90 kapasiteyi kullan
-            if (left > 0) {
-              const allocated = Math.min(maxAllocation, left);
-              console.log(`Derslik ${i + 1}/${roomAllocations.length}:`, {
-                roomId: candidateRoom.id,
-                capacity: candidateRoom.capacity,
-                maxAllocation,
-                allocated,
-                leftBefore: left,
-              });
-              allocations.push({
-                roomId: candidateRoom.id,
-                allocatedCount: allocated,
-              });
-              left -= allocated;
-              console.log(`  -> left after: ${left}`);
-            } else {
-              // Kalan öğrenci yoksa, son dersliğe geç
-              console.log(
-                `Derslik ${i + 1}/${roomAllocations.length}: left = 0, son dersliğe geçiliyor`
-              );
-              continue;
-            }
-          }
-        } else {
-          const sortedDesc = [...allAvailableRooms].sort((a, b) => b.capacity - a.capacity);
-          const minCount = (() => {
-            let left = remaining;
-            let count = 0;
-            for (const candidate of sortedDesc) {
-              count += 1;
-              left -= candidate.capacity;
-              if (left <= 0) {
-                return count;
-              }
-            }
-            return Infinity;
-          })();
-
-          if (!Number.isFinite(minCount)) {
-            setError("Yeterli derslik kapasitesi bulunamadi");
-            return;
-          }
-
-          const requested = prompt(`Kac derslige bolmek istiyorsunuz? (Min ${minCount})`);
-          if (requested === null) {
-            return;
-          }
-          const requestedCount = requested ? Number(requested) : minCount;
-          if (!Number.isFinite(requestedCount) || requestedCount < minCount) {
-            setError("Secilen derslik sayisi yeterli degil");
-            return;
-          }
-
-          const selectedRooms = sortedDesc.slice(
-            0,
-            Math.min(requestedCount, sortedDesc.length)
-          );
-          if (selectedRooms.length < requestedCount) {
-            setError("Yeterli bos derslik yok");
-            return;
-          }
-
-          let left = remaining;
-          allocations = selectedRooms
-            .map((candidateRoom) => {
-              const allocated = Math.min(candidateRoom.capacity, left);
-              left -= allocated;
-              return { roomId: candidateRoom.id, allocatedCount: allocated };
-            })
-            .filter((item) => item.allocatedCount > 0);
-
-          if (left > 0) {
-            setError("Yeterli derslik kapasitesi bulunamadi");
-            return;
-          }
-        }
-
-        // Toplam kontrolü - allocations toplamı remaining'e eşit olmalı
-        const totalAllocated = allocations.reduce((sum, a) => sum + a.allocatedCount, 0);
-        console.log("Yerleştirme planı:", {
-          remaining,
-          totalAllocated,
-          allocations: allocations.map((a) => ({ roomId: a.roomId, count: a.allocatedCount })),
-          studentCount: totalStudents,
-          allocatedTotal,
-        });
-
-        if (totalAllocated !== remaining) {
-          console.warn("Yerleştirme toplamı uyuşmuyor:", { totalAllocated, remaining });
-          setError(`Yerleştirme toplamı uyuşmuyor: ${totalAllocated} != ${remaining}`);
+        if (allocatedCount <= 0) {
+          setError("Derslik kapasitesi yetersiz");
           return;
-        }
-
-        // Tüm yerleştirmeleri yap
-        const errors: string[] = [];
-        const createdExamIds: string[] = [];
-        let sessionId: string | null = null;
-        
-        for (const allocation of allocations) {
-          try {
-            console.log("Sınav oluşturuluyor:", {
-              courseId,
-              slotId,
-              roomId: allocation.roomId,
-              allocatedCount: allocation.allocatedCount,
-            });
-            const response = await apiService.createExam({
-              courseId,
-              slotId,
-              roomId: allocation.roomId,
-              allocatedCount: allocation.allocatedCount,
-              sessionId: sessionId ?? undefined,
-            });
-            createdExamIds.push(response.exam.id);
-            sessionId = response.exam.sessionId ?? sessionId;
-            console.log("Sınav oluşturuldu:", response);
-            if (response.warning) {
-              errors.push(response.warning);
-              if (!warningShown) {
-                warningShown = true;
-                alert(response.warning);
-              }
-            }
-          } catch (err) {
-            const errorMessage = (err as Error).message;
-            console.error("Sınav oluşturma hatası:", {
-              errorMessage,
-              courseId,
-              slotId,
-              roomId: allocation.roomId,
-              allocatedCount: allocation.allocatedCount,
-            });
-            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-              setToast(errorMessage);
-            } else {
-              errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
-            }
-            if (createdExamIds.length > 0) {
-              try {
-                await apiService.deleteExam(createdExamIds[0]);
-              } catch {
-                // rollback hatası gösterilmiyor
-              }
-            }
-            await loadData();
-            setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
-            return;
-          }
-        }
-        
-        // Tüm işlemlerden sonra veriyi yenile
-        await loadData();
-        
-        if (errors.length > 0) {
-          setError(errors.slice(0, 3).join(" | "));
-        } else if (createdExamIds.length > 0) {
-          // Başarılı mesaj göster
-          setError(null);
-          // Otomatik programlama yapıldıysa popup göster
-          if (isAutoAllocation && allocations.length > 0) {
-            const allocationDetails = allocations.map((alloc) => {
-              const room = rooms.find((r) => r.id === alloc.roomId);
-              return {
-                roomName: room?.name || "Bilinmeyen derslik",
-                allocatedCount: alloc.allocatedCount,
-              };
-            });
-            setAllocationResult({
-              courseName: `${course.departmentShortCode}-${course.courseCode} - ${course.name}`,
-              allocations: allocationDetails,
-            });
-          }
-        }
-      } else {
-        // Tek derslik yeterli olduğunda da %90 kapasite kuralını uygula
-        let allocatedCount: number | undefined;
-        if (totalStudents > 0) {
-          // Derslik kapasitesinin %90'ını hesapla
-          const maxAllocation = Math.floor(room.capacity * 0.9);
-          // Kalan öğrenci sayısı ile %90 kapasite arasından küçük olanı kullan
-          allocatedCount = Math.min(remaining, maxAllocation);
         }
         
         try {
@@ -505,6 +217,7 @@ export const SchedulePage = () => {
             alert(response.warning);
           }
           await loadData();
+          return;
         } catch (err) {
           const errorMessage = (err as Error).message;
           if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
@@ -516,7 +229,38 @@ export const SchedulePage = () => {
           }
         }
       }
-      await loadData();
+      
+      // Tek derslik yeterli olduğunda da %90 kapasite kuralını uygula
+      let allocatedCount: number | undefined;
+      if (totalStudents > 0) {
+        // Derslik kapasitesinin %90'ını hesapla
+        const maxAllocation = Math.floor(room.capacity * 0.9);
+        // Kalan öğrenci sayısı ile %90 kapasite arasından küçük olanı kullan
+        allocatedCount = Math.min(remaining, maxAllocation);
+      }
+      
+      try {
+        const response = await apiService.createExam({
+          courseId,
+          slotId,
+          roomId,
+          allocatedCount,
+        });
+        if (response.warning) {
+          setError(response.warning);
+          alert(response.warning);
+        }
+        await loadData();
+      } catch (err) {
+        const errorMessage = (err as Error).message;
+        if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+          setToast(errorMessage);
+          return;
+        } else {
+          setError(errorMessage);
+          return;
+        }
+      }
     } catch (err) {
       const errorMessage = (err as Error).message;
       if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
@@ -525,6 +269,184 @@ export const SchedulePage = () => {
         setError(errorMessage);
       }
     }
+  };
+
+  const handleAutoAllocate = async (courseId: string) => {
+    setCourseContextMenu(null);
+    setError(null);
+    
+    const course = courses.find((item) => item.id === courseId);
+    if (!course) {
+      return;
+    }
+
+    const totalStudents = course.examSetting?.studentCount ?? 0;
+    if (totalStudents <= 0) {
+      setError("Ders icin ogrenci sayisi tanimli degil");
+      return;
+    }
+
+    const courseExams = exams.filter((exam) => exam.course.id === courseId);
+    const allocatedTotal = courseExams.reduce(
+      (sum, exam) => sum + (exam.allocatedCount ?? 0),
+      0
+    );
+    const remaining = totalStudents - allocatedTotal;
+    if (remaining <= 0) {
+      setError("Ders zaten yerlestirilmis");
+      return;
+    }
+
+    const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
+    
+    // Tüm uygun slotları ve derslikleri bul
+    const availableSlots = slots.filter((slot) => {
+      // Bu slot için uygun derslik var mı kontrol et
+      return rooms.some((room) => {
+        const occupied = exams.some(
+          (exam) => exam.slot.id === slot.id && exam.room.id === room.id
+        );
+        if (occupied) return false;
+        if (requiredRoomType && room.roomType !== requiredRoomType) return false;
+        return true;
+      });
+    });
+
+    if (availableSlots.length === 0) {
+      setError("Uygun zaman dilimi bulunamadi");
+      return;
+    }
+
+    // İlk uygun slot ve derslikleri kullan
+    const selectedSlot = availableSlots[0];
+    const availableRooms = rooms.filter((candidate) => {
+      const occupied = exams.some(
+        (exam) => exam.slot.id === selectedSlot.id && exam.room.id === candidate.id
+      );
+      if (occupied) return false;
+      if (requiredRoomType && candidate.roomType !== requiredRoomType) return false;
+      return true;
+    });
+
+    if (availableRooms.length === 0) {
+      setError("Uygun derslik bulunamadi");
+      return;
+    }
+
+    // Küçükten büyüğe sırala (kapasiteye göre)
+    const sortedRooms = [...availableRooms].sort((a, b) => a.capacity - b.capacity);
+
+    // Her derslik için %90 kapasite hesapla
+    const roomAllocations = sortedRooms.map((r) => ({
+      room: r,
+      maxAllocation: Math.floor(r.capacity * 0.9),
+    }));
+
+    // Toplam maksimum yerleştirme kapasitesini hesapla
+    const totalMaxCapacity = roomAllocations.reduce(
+      (sum, item) => sum + item.maxAllocation,
+      0
+    );
+
+    if (totalMaxCapacity < remaining) {
+      setError("Yeterli derslik kapasitesi bulunamadi");
+      return;
+    }
+
+    // Öğrencileri otomatik olarak dağıt
+    let left = remaining;
+    const allocations: { roomId: string; allocatedCount: number }[] = [];
+
+    for (let i = 0; i < roomAllocations.length; i++) {
+      const { room: candidateRoom, maxAllocation } = roomAllocations[i];
+      const isLastRoom = i === roomAllocations.length - 1;
+
+      if (isLastRoom) {
+        if (left <= 0) break;
+        allocations.push({
+          roomId: candidateRoom.id,
+          allocatedCount: left,
+        });
+        break;
+      }
+
+      if (left > 0) {
+        const allocated = Math.min(maxAllocation, left);
+        allocations.push({
+          roomId: candidateRoom.id,
+          allocatedCount: allocated,
+        });
+        left -= allocated;
+      }
+    }
+
+    // Tüm yerleştirmeleri yap
+    const errors: string[] = [];
+    const createdExamIds: string[] = [];
+    let sessionId: string | null = null;
+    
+    for (const allocation of allocations) {
+      try {
+        const response = await apiService.createExam({
+          courseId,
+          slotId: selectedSlot.id,
+          roomId: allocation.roomId,
+          allocatedCount: allocation.allocatedCount,
+          sessionId: sessionId ?? undefined,
+        });
+        createdExamIds.push(response.exam.id);
+        sessionId = response.exam.sessionId ?? sessionId;
+        if (response.warning) {
+          errors.push(response.warning);
+        }
+      } catch (err) {
+        const errorMessage = (err as Error).message;
+        errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
+        // Rollback: oluşturulan sınavları sil
+        for (const examId of createdExamIds) {
+          try {
+            await apiService.deleteExam(examId);
+          } catch {
+            // ignore
+          }
+        }
+        await loadData();
+        setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
+        return;
+      }
+    }
+    
+    await loadData();
+    
+    if (errors.length > 0) {
+      setError(errors.slice(0, 3).join(" | "));
+    } else if (allocations.length > 0) {
+      const allocationDetails = allocations.map((alloc) => {
+        const room = rooms.find((r) => r.id === alloc.roomId);
+        return {
+          roomName: room?.name || "Bilinmeyen derslik",
+          allocatedCount: alloc.allocatedCount,
+        };
+      });
+      setAllocationResult({
+        courseName: `${course.departmentShortCode}-${course.courseCode} - ${course.name}`,
+        allocations: allocationDetails,
+      });
+    }
+  };
+
+  const handleCourseContextMenu = (
+    event: React.MouseEvent<HTMLDivElement>,
+    courseId: string
+  ) => {
+    event.preventDefault();
+    setSelectedCourseId(courseId);
+    setSelectedExamId(null);
+    setCourseContextMenu({
+      courseId,
+      x: event.clientX,
+      y: event.clientY,
+      });
   };
 
   const handleDropExam = async (examId: string, slotId: string, roomId: string) => {
@@ -705,7 +627,10 @@ export const SchedulePage = () => {
   };
 
   useEffect(() => {
-    const closeMenu = () => setContextMenu(null);
+    const closeMenu = () => {
+      setContextMenu(null);
+      setCourseContextMenu(null);
+    };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         closeMenu();
@@ -794,9 +719,8 @@ export const SchedulePage = () => {
                   course.examSetting && course.examSetting.studentCount !== null
                     ? ` | ${remaining > 0 ? `${remaining}/${totalStudents}` : totalStudents} öğrenci, ${course.examSetting.durationMinutes} dk`
                     : "";
-                const isAutoAllocate = autoAllocateCourses.has(course.id);
                 return (
-                  <div key={course.id} style={{ position: "relative" }}>
+                  <div key={course.id}>
                     <DraggableCard
                       id={`course:${course.id}`}
                       label={`${course.departmentShortCode}-${course.courseCode} - ${course.name} | ${instructorName}${extra}`}
@@ -806,31 +730,7 @@ export const SchedulePage = () => {
                         setSelectedCourseId(course.id);
                         setSelectedExamId(null);
                       }}
-                    />
-                    <input
-                      type="checkbox"
-                      checked={isAutoAllocate}
-                      onChange={(e) => {
-                        e.stopPropagation();
-                        const newSet = new Set(autoAllocateCourses);
-                        if (e.target.checked) {
-                          newSet.add(course.id);
-                        } else {
-                          newSet.delete(course.id);
-                        }
-                        setAutoAllocateCourses(newSet);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      style={{
-                        position: "absolute",
-                        top: "8px",
-                        right: "8px",
-                        zIndex: 10,
-                        cursor: "pointer",
-                        width: "18px",
-                        height: "18px",
-                      }}
-                      title="Otomatik yerleştirme"
+                      onContextMenu={(e) => handleCourseContextMenu(e, course.id)}
                     />
                   </div>
                 );
@@ -899,6 +799,22 @@ export const SchedulePage = () => {
               }}
             >
               Başka Dersliğe Taşı
+            </button>
+          </div>
+        )}
+
+        {courseContextMenu && (
+          <div
+            className="context-menu"
+            style={{ top: courseContextMenu.y, left: courseContextMenu.x }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                handleAutoAllocate(courseContextMenu.courseId);
+              }}
+            >
+              Otomatik Yerleştir
             </button>
           </div>
         )}

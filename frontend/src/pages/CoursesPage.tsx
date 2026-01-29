@@ -12,6 +12,8 @@ export const CoursesPage = () => {
   const [csvText, setCsvText] = useState("");
   const [csvLoading, setCsvLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [sortField, setSortField] = useState<"department" | "code" | "name" | "term" | "instructor">("code");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [form, setForm] = useState({
     departmentShortCode: "",
     courseCode: "",
@@ -252,6 +254,15 @@ export const CoursesPage = () => {
     [instructors]
   );
 
+  const handleSort = (field: "department" | "code" | "name" | "term" | "instructor") => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
   const filteredCourses = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     const base = courses.filter((course) => {
@@ -273,12 +284,38 @@ export const CoursesPage = () => {
         .some((value) => String(value).toLowerCase().includes(query));
     });
 
-    return [...base].sort((a, b) => {
-      const codeA = `${a.departmentShortCode}-${a.courseCode}`;
-      const codeB = `${b.departmentShortCode}-${b.courseCode}`;
-      return codeA.localeCompare(codeB, "tr", { numeric: true, sensitivity: "base" });
+    const sorted = [...base].sort((a, b) => {
+      let comparison = 0;
+      switch (sortField) {
+        case "department": {
+          const deptA = (a.departments ?? []).map((d) => d.shortName || d.name).join(", ");
+          const deptB = (b.departments ?? []).map((d) => d.shortName || d.name).join(", ");
+          comparison = deptA.localeCompare(deptB, "tr");
+          break;
+        }
+        case "code": {
+          const codeA = `${a.departmentShortCode}-${a.courseCode}`;
+          const codeB = `${b.departmentShortCode}-${b.courseCode}`;
+          comparison = codeA.localeCompare(codeB, "tr", { numeric: true, sensitivity: "base" });
+          break;
+        }
+        case "name":
+          comparison = a.name.localeCompare(b.name, "tr");
+          break;
+        case "term":
+          comparison = a.term - b.term;
+          break;
+        case "instructor": {
+          const instA = a.instructor ? `${a.instructor.firstName} ${a.instructor.lastName}` : "";
+          const instB = b.instructor ? `${b.instructor.firstName} ${b.instructor.lastName}` : "";
+          comparison = instA.localeCompare(instB, "tr");
+          break;
+        }
+      }
+      return sortDirection === "asc" ? comparison : -comparison;
     });
-  }, [courses, searchTerm]);
+    return sorted;
+  }, [courses, searchTerm, sortField, sortDirection]);
 
   return (
     <div className="page">
@@ -376,32 +413,78 @@ export const CoursesPage = () => {
         />
       </div>
 
-      <div className="list">
-        {filteredCourses.map((course) => {
-          const departmentAbbrevs = (course.departments ?? [])
-            .map((dept) => dept.shortName || dept.name)
-            .join(", ");
-          const instructorName = course.instructor
-            ? `${course.instructor.firstName} ${course.instructor.lastName}`
-            : "Akademisyen yok";
-          return (
-            <div key={course.id} className="list-item">
-              <div>
-                <strong>
-                  {departmentAbbrevs} - {course.departmentShortCode}-{course.courseCode} - {course.name} - {course.term}. dönem - {instructorName}
-                </strong>
-              </div>
-              <div className="actions">
-                <button className="secondary" onClick={() => handleEdit(course)}>
-                  Düzenle
-                </button>
-                <button className="danger" onClick={() => handleDelete(course.id)}>
-                  Sil
-                </button>
-              </div>
-            </div>
-          );
-        })}
+      <div className="table-container">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("department")}
+                style={{ cursor: "pointer" }}
+              >
+                Bölüm Kısaltması {sortField === "department" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("code")}
+                style={{ cursor: "pointer" }}
+              >
+                Ders Kodu {sortField === "code" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("name")}
+                style={{ cursor: "pointer" }}
+              >
+                Ders Adı {sortField === "name" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("term")}
+                style={{ cursor: "pointer" }}
+              >
+                Dönem {sortField === "term" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th 
+                className="sortable" 
+                onClick={() => handleSort("instructor")}
+                style={{ cursor: "pointer" }}
+              >
+                Akademisyen {sortField === "instructor" && (sortDirection === "asc" ? "↑" : "↓")}
+              </th>
+              <th>İşlemler</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredCourses.map((course) => {
+              const departmentAbbrevs = (course.departments ?? [])
+                .map((dept) => dept.shortName || dept.name)
+                .join(", ");
+              const instructorName = course.instructor
+                ? `${course.instructor.firstName} ${course.instructor.lastName}`
+                : "Akademisyen yok";
+              return (
+                <tr key={course.id}>
+                  <td>{departmentAbbrevs}</td>
+                  <td>{course.departmentShortCode}-{course.courseCode}</td>
+                  <td>{course.name}</td>
+                  <td>{course.term}</td>
+                  <td>{instructorName}</td>
+                  <td>
+                    <div className="actions" style={{ display: "flex", gap: "8px" }}>
+                      <button className="secondary" onClick={() => handleEdit(course)}>
+                        Düzenle
+                      </button>
+                      <button className="danger" onClick={() => handleDelete(course.id)}>
+                        Sil
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       <div className="card form">
