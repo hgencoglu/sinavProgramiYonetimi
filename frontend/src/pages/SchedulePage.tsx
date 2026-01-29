@@ -32,6 +32,7 @@ export const SchedulePage = () => {
     courseName: string;
     allocations: { roomName: string; allocatedCount: number }[];
   } | null>(null);
+  const [autoAllocateCourses, setAutoAllocateCourses] = useState<Set<string>>(new Set());
 
   const loadData = async () => {
     const [courseData, departmentData, roomData, slotData, examData] = await Promise.all([
@@ -208,7 +209,9 @@ export const SchedulePage = () => {
           ? availableRooms
           : [room, ...availableRooms];
 
-        const autoConfirm = confirm(
+        // Checkbox seçiliyse otomatik yerleştirme yap, değilse sor
+        const isAutoAllocationEnabled = autoAllocateCourses.has(courseId);
+        const autoConfirm = isAutoAllocationEnabled || confirm(
           "Derslik kapasitesi yeterli değil otomatik programlama yapılsın mı"
         );
         const isAutoAllocation = autoConfirm;
@@ -744,18 +747,45 @@ export const SchedulePage = () => {
                   course.examSetting && course.examSetting.studentCount !== null
                     ? ` | ${course.examSetting.studentCount} öğrenci, ${course.examSetting.durationMinutes} dk`
                     : "";
+                const isAutoAllocate = autoAllocateCourses.has(course.id);
                 return (
-                  <DraggableCard
-                    key={course.id}
-                    id={`course:${course.id}`}
-                    label={`${course.code} - ${course.name} | ${instructorName}${extra}`}
-                    data={{ type: "course", courseId: course.id }}
-                    isSelected={selectedCourseId === course.id}
-                    onClick={() => {
-                      setSelectedCourseId(course.id);
-                      setSelectedExamId(null);
-                    }}
-                  />
+                  <div key={course.id} style={{ position: "relative" }}>
+                    <DraggableCard
+                      id={`course:${course.id}`}
+                      label={`${course.code} - ${course.name} | ${instructorName}${extra}`}
+                      data={{ type: "course", courseId: course.id }}
+                      isSelected={selectedCourseId === course.id}
+                      onClick={() => {
+                        setSelectedCourseId(course.id);
+                        setSelectedExamId(null);
+                      }}
+                    />
+                    <input
+                      type="checkbox"
+                      checked={isAutoAllocate}
+                      onChange={(e) => {
+                        e.stopPropagation();
+                        const newSet = new Set(autoAllocateCourses);
+                        if (e.target.checked) {
+                          newSet.add(course.id);
+                        } else {
+                          newSet.delete(course.id);
+                        }
+                        setAutoAllocateCourses(newSet);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        position: "absolute",
+                        top: "8px",
+                        right: "8px",
+                        zIndex: 10,
+                        cursor: "pointer",
+                        width: "18px",
+                        height: "18px",
+                      }}
+                      title="Otomatik yerleştirme"
+                    />
+                  </div>
                 );
               })}
               {unscheduledCourses.length === 0 && <p>Tum dersler yerlesmis.</p>}
