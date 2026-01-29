@@ -43,6 +43,7 @@ export interface Exam {
   room: Room;
   slot: ExamSlot;
   allocatedCount: number;
+  sessionId?: string | null;
 }
 
 export interface ExamSetting {

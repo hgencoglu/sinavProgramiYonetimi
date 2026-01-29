@@ -22,6 +22,7 @@ export const SchedulePage = () => {
     x: number;
     y: number;
   } | null>(null);
+  const [deleteDialog, setDeleteDialog] = useState<{ examId: string } | null>(null);
   const [moveDialog, setMoveDialog] = useState<{
     examId: string;
     roomId: string;
@@ -351,6 +352,7 @@ export const SchedulePage = () => {
         // Tüm yerleştirmeleri yap
         const errors: string[] = [];
         const createdExamIds: string[] = [];
+        let sessionId: string | null = null;
         
         for (const allocation of allocations) {
           try {
@@ -365,8 +367,10 @@ export const SchedulePage = () => {
               slotId,
               roomId: allocation.roomId,
               allocatedCount: allocation.allocatedCount,
+              sessionId: sessionId ?? undefined,
             });
             createdExamIds.push(response.exam.id);
+            sessionId = response.exam.sessionId ?? sessionId;
             console.log("Sınav oluşturuldu:", response);
             if (response.warning) {
               errors.push(response.warning);
@@ -458,10 +462,18 @@ export const SchedulePage = () => {
   };
 
   const removeExamFromSchedule = async (examId: string) => {
+    setDeleteDialog({ examId });
+  };
+
+  const executeDeleteExam = async (scope: "group" | "room") => {
+    if (!deleteDialog) {
+      return;
+    }
     setError(null);
     try {
-      await apiService.deleteExam(examId);
+      await apiService.deleteExam(deleteDialog.examId, scope);
       await loadData();
+      setDeleteDialog(null);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -752,6 +764,37 @@ export const SchedulePage = () => {
             >
               Başka Dersliğe Taşı
             </button>
+          </div>
+        )}
+
+        {deleteDialog && (
+          <div className="modal-backdrop">
+            <div className="modal card">
+              <h3>Silme Onayı</h3>
+              <p className="muted">
+                Sadece bu derslikteki/laboratuvardaki yerleşimi mi silmek
+                istiyorsunuz yoksa tüm derslikteki/laboratuvardakileri mi?
+              </p>
+              <div className="actions">
+                <button type="button" onClick={() => executeDeleteExam("group")}>
+                  Tüm Derslikler
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => executeDeleteExam("room")}
+                >
+                  Sadece Bu Derslik
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setDeleteDialog(null)}
+                >
+                  Vazgeç
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

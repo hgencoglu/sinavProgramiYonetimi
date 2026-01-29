@@ -8,6 +8,11 @@ import { ExamInput, IExamRepository } from "../interfaces/IExamRepository";
 export class TypeormExamRepository implements IExamRepository {
   private repository = AppDataSource.getRepository(Exam);
 
+  private async generateSessionId(): Promise<string> {
+    const result = await AppDataSource.query("SELECT gen_random_uuid() as id");
+    return result[0]?.id as string;
+  }
+
   private toMinutes(time: string): number {
     const [hour, minute] = time.split(":").map((part) => Number(part));
     return hour * 60 + (minute || 0);
@@ -150,6 +155,11 @@ export class TypeormExamRepository implements IExamRepository {
       .limit(1)
       .getRawOne<{ slotId: string }>();
 
+    const existingExam = await this.repository.findOne({
+      where: { course: { id: course.id }, slot: { id: input.slotId } },
+      relations: { course: true, slot: true, room: true },
+    });
+
     const slotDuration = this.toMinutes(slot.endTime) - this.toMinutes(slot.startTime);
     const durationMinutes = course.examSetting?.durationMinutes ?? slotDuration;
     const needsNextSlot = durationMinutes > slotDuration;
@@ -262,10 +272,13 @@ export class TypeormExamRepository implements IExamRepository {
       slot.id
     );
 
+    const sessionId =
+      input.sessionId ?? existingExam?.sessionId ?? (await this.generateSessionId());
     const entity = this.repository.create({
       course,
       slot,
       room,
+      sessionId,
       allocatedCount,
     });
     const saved = await this.repository.save(entity);
@@ -275,6 +288,7 @@ export class TypeormExamRepository implements IExamRepository {
         course,
         slot: nextSlot,
         room,
+        sessionId,
         allocatedCount,
       });
       await this.repository.save(followup);
@@ -439,11 +453,13 @@ export class TypeormExamRepository implements IExamRepository {
       id
     );
 
+    const sessionId = current.sessionId ?? (await this.generateSessionId());
     const entity = await this.repository.preload({
       id,
       course,
       slot,
       room,
+      sessionId,
       allocatedCount,
     });
     const saved = await this.repository.save(entity);
@@ -456,12 +472,14 @@ export class TypeormExamRepository implements IExamRepository {
       if (followup) {
         followup.room = room;
         followup.allocatedCount = allocatedCount;
+        followup.sessionId = sessionId;
         await this.repository.save(followup);
       } else {
         const nextEntity = this.repository.create({
           course,
           slot: nextSlot,
           room,
+          sessionId,
           allocatedCount,
         });
         await this.repository.save(nextEntity);
@@ -474,6 +492,7 @@ export class TypeormExamRepository implements IExamRepository {
         if (baseExam) {
           baseExam.room = room;
           baseExam.allocatedCount = allocatedCount;
+          baseExam.sessionId = sessionId;
           await this.repository.save(baseExam);
         }
       }
@@ -495,10 +514,13 @@ export class TypeormExamRepository implements IExamRepository {
 
     const slotIds = [slotId];
     if (slot && course) {
-      const slotDuration = this.toMinutes(slot.endTime) - this.toMinutes(slot.startTime);
+      const { baseSlot } = await this.resolveBaseSlot(courseId, slot);
+      const slotDuration = this.toMinutes(baseSlot.endTime) - this.toMinutes(baseSlot.startTime);
       const durationMinutes = course.examSetting?.durationMinutes ?? slotDuration;
+      slotIds.length = 0;
+      slotIds.push(baseSlot.id);
       if (durationMinutes > slotDuration) {
-        const nextSlot = await this.findNextSlot(slot.dayOfWeek, slot.endTime);
+        const nextSlot = await this.findNextSlot(baseSlot.dayOfWeek, baseSlot.endTime);
         if (nextSlot) {
           slotIds.push(nextSlot.id);
         }
@@ -511,6 +533,64 @@ export class TypeormExamRepository implements IExamRepository {
       .from(Exam)
       .where("course_id = :courseId", { courseId })
       .andWhere("slot_id IN (:...slotIds)", { slotIds })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  async deleteByCourseRoomSlot(
+    courseId: string,
+    roomId: string,
+    slotId: string
+  ): Promise<number> {
+    const slot = await AppDataSource.getRepository(ExamSlot).findOneBy({ id: slotId });
+    const course = await AppDataSource.getRepository(Course).findOne({
+      where: { id: courseId },
+      relations: { examSetting: true },
+    });
+
+    const slotIds = [slotId];
+    if (slot && course) {
+      const { baseSlot } = await this.resolveBaseSlot(courseId, slot);
+      const slotDuration = this.toMinutes(baseSlot.endTime) - this.toMinutes(baseSlot.startTime);
+      const durationMinutes = course.examSetting?.durationMinutes ?? slotDuration;
+      slotIds.length = 0;
+      slotIds.push(baseSlot.id);
+      if (durationMinutes > slotDuration) {
+        const nextSlot = await this.findNextSlot(baseSlot.dayOfWeek, baseSlot.endTime);
+        if (nextSlot) {
+          slotIds.push(nextSlot.id);
+        }
+      }
+    }
+
+    const result = await this.repository
+      .createQueryBuilder()
+      .delete()
+      .from(Exam)
+      .where("course_id = :courseId", { courseId })
+      .andWhere("room_id = :roomId", { roomId })
+      .andWhere("slot_id IN (:...slotIds)", { slotIds })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  async deleteBySession(sessionId: string): Promise<number> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .delete()
+      .from(Exam)
+      .where("session_id = :sessionId", { sessionId })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  async deleteBySessionRoom(sessionId: string, roomId: string): Promise<number> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .delete()
+      .from(Exam)
+      .where("session_id = :sessionId", { sessionId })
+      .andWhere("room_id = :roomId", { roomId })
       .execute();
     return result.affected ?? 0;
   }

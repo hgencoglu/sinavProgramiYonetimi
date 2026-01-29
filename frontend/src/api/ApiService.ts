@@ -211,6 +211,7 @@ export class ApiService {
     slotId: string;
     roomId: string;
     allocatedCount?: number;
+    sessionId?: string;
   }) {
     return this.client.request<{ exam: Exam; warning?: string }>("/api/exams", {
       method: "POST",
@@ -228,8 +229,9 @@ export class ApiService {
     });
   }
 
-  deleteExam(id: string) {
-    return this.client.request<void>(`/api/exams/${id}`, {
+  deleteExam(id: string, scope: "group" | "room" = "group") {
+    const query = scope === "room" ? "?scope=room" : "";
+    return this.client.request<void>(`/api/exams/${id}${query}`, {
       method: "DELETE",
     });
   }

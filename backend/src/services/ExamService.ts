@@ -31,4 +31,16 @@ export class ExamService {
   deleteByCourseSlot(courseId: string, slotId: string): Promise<number> {
     return this.repository.deleteByCourseSlot(courseId, slotId);
   }
+
+  deleteByCourseRoomSlot(courseId: string, roomId: string, slotId: string): Promise<number> {
+    return this.repository.deleteByCourseRoomSlot(courseId, roomId, slotId);
+  }
+
+  deleteBySession(sessionId: string): Promise<number> {
+    return this.repository.deleteBySession(sessionId);
+  }
+
+  deleteBySessionRoom(sessionId: string, roomId: string): Promise<number> {
+    return this.repository.deleteBySessionRoom(sessionId, roomId);
+  }
 }

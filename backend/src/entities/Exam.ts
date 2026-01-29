@@ -26,6 +26,9 @@ export class Exam {
   @JoinColumn({ name: "room_id" })
   room!: Room;
 
+  @Column({ type: "uuid", name: "session_id", nullable: true })
+  sessionId?: string | null;
+
   @Column({ type: "int", name: "allocated_count" })
   allocatedCount!: number;
 }

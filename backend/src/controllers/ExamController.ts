@@ -20,11 +20,12 @@ export class ExamController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { courseId, slotId, roomId, allocatedCount } = req.body as {
+    const { courseId, slotId, roomId, allocatedCount, sessionId } = req.body as {
       courseId?: string;
       slotId?: string;
       roomId?: string;
       allocatedCount?: number;
+      sessionId?: string;
     };
 
     if (!courseId || !slotId || !roomId) {
@@ -38,6 +39,7 @@ export class ExamController {
         slotId,
         roomId,
         allocatedCount,
+        sessionId,
       });
       res.status(201).json(result);
     } catch (err) {
@@ -179,7 +181,18 @@ export class ExamController {
       res.status(404).json({ message: "Sinav bulunamadi" });
       return;
     }
-    await this.service.deleteByCourseSlot(exam.course.id, exam.slot.id);
+    const scope = (req.query.scope as string | undefined) ?? "group";
+    if (exam.sessionId) {
+      if (scope === "room") {
+        await this.service.deleteBySessionRoom(exam.sessionId, exam.room.id);
+      } else {
+        await this.service.deleteBySession(exam.sessionId);
+      }
+    } else if (scope === "room") {
+      await this.service.deleteByCourseRoomSlot(exam.course.id, exam.room.id, exam.slot.id);
+    } else {
+      await this.service.deleteByCourseSlot(exam.course.id, exam.slot.id);
+    }
     res.status(204).send();
   });
 }

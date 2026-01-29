@@ -10,6 +10,7 @@ export interface ExamInput {
   slotId: string;
   roomId: string;
   allocatedCount?: number;
+  sessionId?: string;
 }
 
 export interface IExamRepository {
@@ -19,4 +20,7 @@ export interface IExamRepository {
   update(id: string, input: ExamInput): Promise<ExamResult | null>;
   delete(id: string): Promise<boolean>;
   deleteByCourseSlot(courseId: string, slotId: string): Promise<number>;
+  deleteByCourseRoomSlot(courseId: string, roomId: string, slotId: string): Promise<number>;
+  deleteBySession(sessionId: string): Promise<number>;
+  deleteBySessionRoom(sessionId: string, roomId: string): Promise<number>;
 }

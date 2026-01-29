@@ -47,6 +47,7 @@ Migration dosyaları `database/migrations/` klasöründedir. Yeni migration'lar�
 \i database/migrations/003_add_room_type.sql
 \i database/migrations/004_exam_settings.sql
 \i database/migrations/005_remove_course_department_id.sql
+\i database/migrations/006_add_exam_session_id.sql
 ```
 
 veya psql ile:
@@ -56,6 +57,7 @@ psql -U postgres -d sinav_programi -f database/migrations/002_exam_split_allocat
 psql -U postgres -d sinav_programi -f database/migrations/003_add_room_type.sql
 psql -U postgres -d sinav_programi -f database/migrations/004_exam_settings.sql
 psql -U postgres -d sinav_programi -f database/migrations/005_remove_course_department_id.sql
+psql -U postgres -d sinav_programi -f database/migrations/006_add_exam_session_id.sql
 ```
 
 ## Özellikler
