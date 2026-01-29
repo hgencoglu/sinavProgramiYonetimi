@@ -348,30 +348,31 @@ export const CoursesPage = () => {
       </div>
 
       <div className="list">
-        {filteredCourses.map((course) => (
-          <div key={course.id} className="list-item">
-            <div>
-              <strong>
-                {course.code} - {course.name}
-              </strong>
-              <div className="muted">
-                {(course.departments ?? []).map((dept) => dept.name).join(", ")} |{" "}
-                {course.term}. dönem |{" "}
-                {course.instructor
-                  ? `${course.instructor.firstName} ${course.instructor.lastName}`
-                  : "Akademisyen yok"}
+        {filteredCourses.map((course) => {
+          const departmentAbbrevs = (course.departments ?? [])
+            .map((dept) => dept.shortName || dept.name)
+            .join(", ");
+          const instructorName = course.instructor
+            ? `${course.instructor.firstName} ${course.instructor.lastName}`
+            : "Akademisyen yok";
+          return (
+            <div key={course.id} className="list-item">
+              <div>
+                <strong>
+                  {departmentAbbrevs} - {course.code} - {course.name} - {course.term}. dönem - {instructorName}
+                </strong>
+              </div>
+              <div className="actions">
+                <button className="secondary" onClick={() => handleEdit(course)}>
+                  Düzenle
+                </button>
+                <button className="danger" onClick={() => handleDelete(course.id)}>
+                  Sil
+                </button>
               </div>
             </div>
-            <div className="actions">
-              <button className="secondary" onClick={() => handleEdit(course)}>
-                Düzenle
-              </button>
-              <button className="danger" onClick={() => handleDelete(course.id)}>
-                Sil
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="card form">

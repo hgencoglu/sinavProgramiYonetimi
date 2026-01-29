@@ -1,6 +1,7 @@
 export interface Department {
   id: string;
   name: string;
+  shortName?: string | null;
 }
 
 export interface Instructor {

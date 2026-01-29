@@ -2,7 +2,8 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 CREATE TABLE departments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name VARCHAR(150) NOT NULL UNIQUE
+  name VARCHAR(150) NOT NULL UNIQUE,
+  short_name VARCHAR(20)
 );
 
 CREATE TABLE instructors (
