@@ -135,7 +135,7 @@ export const SchedulePage = () => {
       }
       return allocated === 0;
     });
-    return filtered.filter((course) => {
+    const departmentAndTermFiltered = filtered.filter((course) => {
       if (
         selectedDepartmentId &&
         !(course.departments ?? []).some((dept) => dept.id === selectedDepartmentId)
@@ -148,7 +148,7 @@ export const SchedulePage = () => {
       return true;
     });
 
-    const sorted = [...filtered].sort((a, b) =>
+    const sorted = [...departmentAndTermFiltered].sort((a, b) =>
       a.code.localeCompare(b.code, "tr", { numeric: true, sensitivity: "base" })
     );
     return sorted;
@@ -190,6 +190,45 @@ export const SchedulePage = () => {
       }
 
       if (totalStudents > 0 && room.capacity < remaining) {
+        // Checkbox seçiliyse otomatik yerleştirme yap
+        const isAutoAllocationEnabled = autoAllocateCourses.has(courseId);
+        
+        if (!isAutoAllocationEnabled) {
+          // Manuel yerleştirme: Sadece bu dersliğe sığan kadar öğrenci yerleştir
+          const maxAllocation = Math.floor(room.capacity * 0.9);
+          const allocatedCount = Math.min(remaining, maxAllocation);
+          
+          if (allocatedCount <= 0) {
+            setError("Derslik kapasitesi yetersiz");
+            return;
+          }
+          
+          try {
+            const response = await apiService.createExam({
+              courseId,
+              slotId,
+              roomId,
+              allocatedCount,
+            });
+            if (response.warning) {
+              setError(response.warning);
+              alert(response.warning);
+            }
+            await loadData();
+            return;
+          } catch (err) {
+            const errorMessage = (err as Error).message;
+            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+              setToast(errorMessage);
+              return;
+            } else {
+              setError(errorMessage);
+              return;
+            }
+          }
+        }
+        
+        // Otomatik yerleştirme (checkbox seçiliyse)
         // Uygun derslikleri bul
         const availableRooms = rooms.filter((candidate) => {
           const occupied = exams.some(
@@ -209,12 +248,7 @@ export const SchedulePage = () => {
           ? availableRooms
           : [room, ...availableRooms];
 
-        // Checkbox seçiliyse otomatik yerleştirme yap, değilse sor
-        const isAutoAllocationEnabled = autoAllocateCourses.has(courseId);
-        const autoConfirm = isAutoAllocationEnabled || confirm(
-          "Derslik kapasitesi yeterli değil otomatik programlama yapılsın mı"
-        );
-        const isAutoAllocation = autoConfirm;
+        const isAutoAllocation = true;
         let allocations: { roomId: string; allocatedCount: number }[] = [];
 
         if (autoConfirm) {
@@ -468,6 +502,7 @@ export const SchedulePage = () => {
             setError(response.warning);
             alert(response.warning);
           }
+          await loadData();
         } catch (err) {
           const errorMessage = (err as Error).message;
           if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
@@ -743,9 +778,19 @@ export const SchedulePage = () => {
                 const instructorName = course.instructor
                   ? `${course.instructor.firstName} ${course.instructor.lastName}`
                   : "Akademisyen yok";
+                
+                // Kalan öğrenci sayısını hesapla
+                const totalStudents = course.examSetting?.studentCount ?? 0;
+                const courseExams = exams.filter((exam) => exam.course.id === course.id);
+                const allocatedTotal = courseExams.reduce(
+                  (sum, exam) => sum + (exam.allocatedCount ?? 0),
+                  0
+                );
+                const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
+                
                 const extra =
                   course.examSetting && course.examSetting.studentCount !== null
-                    ? ` | ${course.examSetting.studentCount} öğrenci, ${course.examSetting.durationMinutes} dk`
+                    ? ` | ${remaining > 0 ? `${remaining}/${totalStudents}` : totalStudents} öğrenci, ${course.examSetting.durationMinutes} dk`
                     : "";
                 const isAutoAllocate = autoAllocateCourses.has(course.id);
                 return (
