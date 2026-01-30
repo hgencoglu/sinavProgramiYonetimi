@@ -1157,6 +1157,7 @@ export const SchedulePage = () => {
                 rooms={filteredRooms}
                 slots={filteredSlots}
                 exams={filteredExams}
+                allExams={exams}
                 weekDays={weekDays}
                 timeSlots={timeSlots}
                 selectedExamId={selectedExamId}

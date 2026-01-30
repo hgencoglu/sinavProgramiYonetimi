@@ -8,6 +8,7 @@ interface ScheduleBoardProps {
   rooms: Room[];
   slots: ExamSlot[];
   exams: Exam[];
+  allExams: Exam[]; // Tüm exam'lar (diğer dersliklerdeki exam'ları bulmak için)
   weekDays: { value: number; label: string }[];
   timeSlots: { startTime: string; endTime: string; slotIds: string[] }[];
   selectedExamId?: string | null;
@@ -35,6 +36,7 @@ export const ScheduleBoard = ({
   rooms,
   slots,
   exams,
+  allExams,
   weekDays,
   timeSlots,
   selectedExamId,
@@ -62,8 +64,9 @@ export const ScheduleBoard = ({
   };
 
   const getOtherRooms = (exam: Exam) => {
+    // Tüm exam'ları kullan (sadece filtrelenmiş olanları değil)
     // Aynı ders ve aynı slot'ta (aynı gün aynı saat) farklı dersliklerdeki exam'ları bul
-    const otherRooms = exams
+    const otherRooms = allExams
       .filter((item) => {
         // Aynı ders mi?
         if (item.course.id !== exam.course.id) return false;
@@ -79,7 +82,7 @@ export const ScheduleBoard = ({
     // Eğer sessionId varsa, aynı sessionId'ye sahip exam'ları da kontrol et
     // (multi-slot exam'lar için - farklı slot'larda ama aynı session'da)
     if (exam.sessionId) {
-      const sessionRooms = exams
+      const sessionRooms = allExams
         .filter((item) => {
           // Aynı sessionId mi?
           if (item.sessionId !== exam.sessionId) return false;

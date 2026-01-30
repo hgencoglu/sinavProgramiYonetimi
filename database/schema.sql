@@ -61,6 +61,7 @@ CREATE TABLE exams (
   room_id UUID NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
   session_id UUID,
   allocated_count INTEGER NOT NULL CHECK (allocated_count > 0),
+  created_at TIMESTAMP NOT NULL DEFAULT now(),
   UNIQUE (room_id, slot_id)
 );
 

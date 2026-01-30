@@ -31,4 +31,7 @@ export class Exam {
 
   @Column({ type: "int", name: "allocated_count" })
   allocatedCount!: number;
+
+  @Column({ type: "timestamp", name: "created_at", default: () => "CURRENT_TIMESTAMP" })
+  createdAt!: Date;
 }
