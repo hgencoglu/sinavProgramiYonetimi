@@ -62,14 +62,41 @@ export const ScheduleBoard = ({
   };
 
   const getOtherRooms = (exam: Exam) => {
-    if (!exam.sessionId) {
-      return [];
-    }
+    // Aynı ders ve aynı slot'ta (aynı gün aynı saat) farklı dersliklerdeki exam'ları bul
     const otherRooms = exams
-      .filter((item) => item.sessionId === exam.sessionId)
-      .filter((item) => item.room.id !== exam.room.id)
+      .filter((item) => {
+        // Aynı ders mi?
+        if (item.course.id !== exam.course.id) return false;
+        // Aynı slot mu? (aynı gün aynı saat)
+        if (item.slot.id !== exam.slot.id) return false;
+        // Farklı derslik mi?
+        if (item.room.id === exam.room.id) return false;
+        return true;
+      })
       .map((item) => item.room.name)
       .sort((a, b) => a.localeCompare(b, "tr"));
+    
+    // Eğer sessionId varsa, aynı sessionId'ye sahip exam'ları da kontrol et
+    // (multi-slot exam'lar için - farklı slot'larda ama aynı session'da)
+    if (exam.sessionId) {
+      const sessionRooms = exams
+        .filter((item) => {
+          // Aynı sessionId mi?
+          if (item.sessionId !== exam.sessionId) return false;
+          // Farklı derslik mi?
+          if (item.room.id === exam.room.id) return false;
+          // Zaten otherRooms'da var mı? (aynı slot'ta değilse ekle)
+          if (item.slot.id === exam.slot.id) return false;
+          return true;
+        })
+        .map((item) => item.room.name)
+        .sort((a, b) => a.localeCompare(b, "tr"));
+      
+      // Birleştir ve tekrarları kaldır
+      const allRooms = [...otherRooms, ...sessionRooms];
+      return Array.from(new Set(allRooms)).sort((a, b) => a.localeCompare(b, "tr"));
+    }
+    
     return otherRooms;
   };
 

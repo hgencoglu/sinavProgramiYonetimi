@@ -244,13 +244,12 @@ export const SchedulePage = () => {
         }
       }
       
-      // Tek derslik yeterli olduğunda da %90 kapasite kuralını uygula
+      // Tek derslik yeterli olduğunda, kalan tüm öğrencileri yerleştir
+      // (Son derslikte %90 kuralı uygulanmaz, tüm kalan öğrenciler yerleştirilir)
       let allocatedCount: number | undefined;
       if (totalStudents > 0) {
-        // Derslik kapasitesinin %90'ını hesapla
-        const maxAllocation = Math.floor(room.capacity * 0.9);
-        // Kalan öğrenci sayısı ile %90 kapasite arasından küçük olanı kullan
-        allocatedCount = Math.min(remaining, maxAllocation);
+        // Kalan tüm öğrencileri yerleştir (kapasite kontrolü backend'de yapılır)
+        allocatedCount = remaining;
       }
       
       try {
