@@ -179,9 +179,19 @@ export const SchedulePage = () => {
 
       const courseExams = exams.filter((exam) => exam.course.id === courseId);
       const existingSlot = courseExams[0]?.slot.id;
-      if (existingSlot && existingSlot !== slotId) {
-        setError("Ders farkli bir zaman dilimine atanmis");
-        return;
+      
+      // Eğer ders zaten başka slot'a atanmışsa, mevcut exam'ları sil
+      if (existingSlot && existingSlot !== slotId && courseExams.length > 0) {
+        // Tüm mevcut exam'ları sil (group olarak - tüm parçaları)
+        for (const existingExam of courseExams) {
+          try {
+            await apiService.deleteExam(existingExam.id, "group");
+          } catch (err) {
+            console.error("Mevcut exam silinirken hata:", err);
+          }
+        }
+        // Verileri yeniden yükle
+        await loadData();
       }
 
       // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
@@ -488,6 +498,72 @@ export const SchedulePage = () => {
       return;
     }
     setError(null);
+    
+    // Eğer exam aynı slot'a taşınıyorsa sadece derslik değişiyor demektir
+    const isSameSlot = exam.slot.id === slotId;
+    
+    // Eğer farklı slot'a taşınıyorsa, aynı dersin diğer exam'larını kontrol et
+    if (!isSameSlot) {
+      const courseExams = exams.filter((e) => e.course.id === exam.course.id);
+      const otherSlotExams = courseExams.filter((e) => e.slot.id !== exam.slot.id);
+      
+      // Eğer aynı dersin başka slot'larda exam'ları varsa, onları da taşı veya sil
+      if (otherSlotExams.length > 0) {
+        // Tüm exam'ları yeni slot'a taşı
+        // Önce mevcut exam'ları sil
+        for (const otherExam of courseExams) {
+          try {
+            await apiService.deleteExam(otherExam.id, "group");
+          } catch (err) {
+            console.error("Mevcut exam silinirken hata:", err);
+          }
+        }
+        // Verileri yeniden yükle
+        await loadData();
+        
+        // Şimdi yeni slot'a tüm öğrencileri yerleştir
+        const totalStudents = exam.course.examSetting?.studentCount ?? 0;
+        const course = exam.course;
+        const room = rooms.find((r) => r.id === roomId);
+        
+        if (totalStudents > 0 && room) {
+          // Yeni slot'a yerleştir (handleDropCourse mantığını buraya kopyala)
+          const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
+          if (requiredRoomType && room.roomType !== requiredRoomType) {
+            setToast("Bu ders icin gerekli derslik turu uygun degil");
+            return;
+          }
+          
+          // %90 kapasite kuralını uygula
+          const maxAllocation = Math.floor(room.capacity * 0.9);
+          const allocatedCount = Math.min(totalStudents, maxAllocation);
+          
+          try {
+            const response = await apiService.createExam({
+              courseId: course.id,
+              slotId,
+              roomId,
+              allocatedCount,
+            });
+            if (response.warning) {
+              setError(response.warning);
+              alert(response.warning);
+            }
+            await loadData();
+            return;
+          } catch (err) {
+            const errorMessage = (err as Error).message;
+            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+              setToast(errorMessage);
+            } else {
+              setError(errorMessage);
+            }
+            return;
+          }
+        }
+      }
+    }
+    
     try {
       const response = await apiService.updateExam(examId, {
         courseId: exam.course.id,
@@ -504,6 +580,54 @@ export const SchedulePage = () => {
       const errorMessage = (err as Error).message;
       if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
         setToast(errorMessage);
+      } else if (errorMessage.includes("Ders farkli bir zaman dilimine atanmis")) {
+        // Bu durumda mevcut exam'ları silip yeni slot'a taşı
+        const courseExams = exams.filter((e) => e.course.id === exam.course.id);
+        for (const existingExam of courseExams) {
+          try {
+            await apiService.deleteExam(existingExam.id, "group");
+          } catch (deleteErr) {
+            console.error("Mevcut exam silinirken hata:", deleteErr);
+          }
+        }
+        await loadData();
+        
+        // Yeni slot'a yerleştir
+        const totalStudents = exam.course.examSetting?.studentCount ?? 0;
+        const course = exam.course;
+        const room = rooms.find((r) => r.id === roomId);
+        
+        if (totalStudents > 0 && room) {
+          const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
+          if (requiredRoomType && room.roomType !== requiredRoomType) {
+            setToast("Bu ders icin gerekli derslik turu uygun degil");
+            return;
+          }
+          
+          const maxAllocation = Math.floor(room.capacity * 0.9);
+          const allocatedCount = Math.min(totalStudents, maxAllocation);
+          
+          try {
+            const response = await apiService.createExam({
+              courseId: course.id,
+              slotId,
+              roomId,
+              allocatedCount,
+            });
+            if (response.warning) {
+              setError(response.warning);
+              alert(response.warning);
+            }
+            await loadData();
+          } catch (createErr) {
+            const createErrorMessage = (createErr as Error).message;
+            if (createErrorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+              setToast(createErrorMessage);
+            } else {
+              setError(createErrorMessage);
+            }
+          }
+        }
       } else {
         setError(errorMessage);
       }
