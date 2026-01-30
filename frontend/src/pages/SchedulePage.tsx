@@ -33,6 +33,13 @@ export const SchedulePage = () => {
     examId: string;
     roomId: string;
   } | null>(null);
+  const [moveSlotDialog, setMoveSlotDialog] = useState<{
+    examId: string;
+    slotId: string;
+  } | null>(null);
+  const [showRoomsDialog, setShowRoomsDialog] = useState<{
+    examId: string;
+  } | null>(null);
   const [allocationResult, setAllocationResult] = useState<{
     courseName: string;
     allocations: { roomName: string; allocatedCount: number }[];
@@ -55,6 +62,16 @@ export const SchedulePage = () => {
 
   useEffect(() => {
     loadData().catch((err) => setError((err as Error).message));
+    
+    // Her 5 saniyede bir verileri otomatik olarak yenile (diğer kullanıcıların değişikliklerini görmek için)
+    const interval = setInterval(() => {
+      loadData().catch((err) => {
+        // Sessizce hata yok say (polling sırasında hata olursa kullanıcıyı rahatsız etme)
+        console.error("Otomatik yenileme hatası:", err);
+      });
+    }, 5000); // 5 saniye
+    
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -139,6 +156,9 @@ export const SchedulePage = () => {
       }
       return allocated === 0;
     });
+    
+    // allocatedByCourse'u döndür ki map içinde kullanabilelim
+    return { courses: filtered, allocatedByCourse };
     const departmentAndTermFiltered = filtered.filter((course) => {
       if (
         selectedDepartmentId &&
@@ -157,7 +177,7 @@ export const SchedulePage = () => {
       const codeB = `${b.departmentShortCode}-${b.courseCode}`;
       return codeA.localeCompare(codeB, "tr", { numeric: true, sensitivity: "base" });
     });
-    return sorted;
+    return { courses: sorted, allocatedByCourse };
   }, [courses, exams, selectedDepartmentId, selectedTerm]);
 
 
@@ -177,11 +197,19 @@ export const SchedulePage = () => {
         return;
       }
 
-      const courseExams = exams.filter((exam) => exam.course.id === courseId);
+      let courseExams = exams.filter((exam) => exam.course.id === courseId);
       const existingSlot = courseExams[0]?.slot.id;
+      
+      const totalStudents = course.examSetting?.studentCount ?? 0;
       
       // Eğer ders zaten başka slot'a atanmışsa, mevcut exam'ları sil
       if (existingSlot && existingSlot !== slotId && courseExams.length > 0) {
+        // Önce mevcut allocated total'i hesapla (silmeden önce)
+        const allocatedTotalBeforeDelete = courseExams.reduce(
+          (sum, exam) => sum + (exam.allocatedCount ?? 0),
+          0
+        );
+        
         // Tüm mevcut exam'ları sil (group olarak - tüm parçaları)
         for (const existingExam of courseExams) {
           try {
@@ -192,12 +220,92 @@ export const SchedulePage = () => {
         }
         // Verileri yeniden yükle
         await loadData();
+        // loadData() sonrası exams state'i güncellenmiş olacak, tekrar filtrele
+        // Ama state güncellemesi asenkron olduğu için API'den tekrar çek
+        const freshExamData = await apiService.listExams();
+        courseExams = freshExamData.filter((exam) => exam.course.id === courseId);
+        
+        // Silme sonrası allocated total'i hesapla
+        const allocatedTotal = courseExams.reduce(
+          (sum, exam) => sum + (exam.allocatedCount ?? 0),
+          0
+        );
+        const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
+        
+        // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
+        const existingSessionId = courseExams[0]?.sessionId ?? null;
+        
+        if (totalStudents > 0 && room.capacity < remaining) {
+          // Manuel yerleştirme: Sadece bu dersliğe sığan kadar öğrenci yerleştir
+          const maxAllocation = Math.floor(room.capacity * 0.9);
+          const allocatedCount = Math.min(remaining, maxAllocation);
+          
+          if (allocatedCount <= 0) {
+            setError("Derslik kapasitesi yetersiz");
+            return;
+          }
+          
+          try {
+            const response = await apiService.createExam({
+              courseId,
+              slotId,
+              roomId,
+              allocatedCount,
+              sessionId: existingSessionId ?? undefined,
+            });
+            if (response.warning) {
+              setError(response.warning);
+              alert(response.warning);
+            }
+            await loadData();
+            return;
+          } catch (err) {
+            const errorMessage = (err as Error).message;
+            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+              setToast(errorMessage);
+              return;
+            } else {
+              setError(errorMessage);
+              return;
+            }
+          }
+        }
+        
+        // Tek derslik yeterli olduğunda, kalan tüm öğrencileri yerleştir
+        let allocatedCount: number | undefined;
+        if (totalStudents > 0) {
+          allocatedCount = remaining;
+        }
+        
+        try {
+          const response = await apiService.createExam({
+            courseId,
+            slotId,
+            roomId,
+            allocatedCount,
+            sessionId: existingSessionId ?? undefined,
+          });
+          if (response.warning) {
+            setError(response.warning);
+            alert(response.warning);
+          }
+          await loadData();
+          return;
+        } catch (err) {
+          const errorMessage = (err as Error).message;
+          if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+            setToast(errorMessage);
+            return;
+          } else {
+            setError(errorMessage);
+            return;
+          }
+        }
       }
 
       // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
       const existingSessionId = courseExams[0]?.sessionId ?? null;
 
-      const totalStudents = course.examSetting?.studentCount ?? 0;
       const allocatedTotal = courseExams.reduce(
         (sum, exam) => sum + (exam.allocatedCount ?? 0),
         0
@@ -749,6 +857,124 @@ export const SchedulePage = () => {
     return available.sort((a, b) => a.name.localeCompare(b.name, "tr"));
   };
 
+  const getAvailableSlotsForExam = (exam: Exam) => {
+    // Aynı gün ve uygun dersliklerin olduğu slot'ları bul
+    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
+    const available = slots.filter((slot) => {
+      // Aynı gün mü?
+      if (slot.dayOfWeek !== exam.slot.dayOfWeek) return false;
+      
+      // Bu slot için uygun derslik var mı?
+      return rooms.some((room) => {
+        if (requiredRoomType && room.roomType !== requiredRoomType) {
+          return false;
+        }
+        // Derslik dolu mu?
+        const occupied = exams.some(
+          (item) => item.slot.id === slot.id && item.room.id === room.id
+        );
+        if (occupied) {
+          return false;
+        }
+        return room.capacity >= exam.allocatedCount;
+      });
+    });
+
+    return available.sort((a, b) => {
+      const timeA = `${a.startTime}-${a.endTime}`;
+      const timeB = `${b.startTime}-${b.endTime}`;
+      return timeA.localeCompare(timeB);
+    });
+  };
+
+  const handleMoveExamToSlot = async () => {
+    if (!moveSlotDialog) {
+      return;
+    }
+    const exam = exams.find((item) => item.id === moveSlotDialog.examId);
+    if (!exam) {
+      setMoveSlotDialog(null);
+      return;
+    }
+    setError(null);
+    
+    // Aynı sessionId'ye sahip tüm exam'ları bul (multi-slot ve multi-room exam'lar için)
+    const relatedExams = exam.sessionId
+      ? exams.filter((e) => e.sessionId === exam.sessionId && e.course.id === exam.course.id)
+      : [exam];
+    
+    // Yeni slot için uygun derslik bul
+    const newSlot = slots.find((s) => s.id === moveSlotDialog.slotId);
+    if (!newSlot) {
+      setError("Slot bulunamadi");
+      setMoveSlotDialog(null);
+      return;
+    }
+    
+    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
+    const availableRooms = rooms.filter((room) => {
+      if (requiredRoomType && room.roomType !== requiredRoomType) {
+        return false;
+      }
+      const occupied = exams.some(
+        (item) => item.slot.id === newSlot.id && item.room.id === room.id
+      );
+      if (occupied) {
+        return false;
+      }
+      return room.capacity >= exam.allocatedCount;
+    });
+    
+    if (availableRooms.length === 0) {
+      setError("Yeni slot icin uygun derslik bulunamadi");
+      setMoveSlotDialog(null);
+      return;
+    }
+    
+    // İlk uygun dersliği kullan
+    const targetRoom = availableRooms[0];
+    
+    // Tüm exam'ları yeni slot'a taşı
+    const errors: string[] = [];
+    for (const relatedExam of relatedExams) {
+      try {
+        // Her exam için aynı slot'ta mı kontrol et
+        const targetSlot = relatedExam.slot.id === exam.slot.id 
+          ? newSlot 
+          : slots.find((s) => {
+              // Follow-up slot'u bul (aynı gün, mevcut slot'un endTime'ından sonra başlayan)
+              return s.dayOfWeek === newSlot.dayOfWeek && 
+                     s.startTime === newSlot.endTime;
+            });
+        
+        if (!targetSlot) {
+          errors.push(`${relatedExam.slot.startTime}-${relatedExam.slot.endTime}: Uygun slot bulunamadi`);
+          continue;
+        }
+        
+        const response = await apiService.updateExam(relatedExam.id, {
+          courseId: relatedExam.course.id,
+          slotId: targetSlot.id,
+          roomId: targetRoom.id,
+          allocatedCount: relatedExam.allocatedCount,
+        });
+        if (response.warning) {
+          errors.push(response.warning);
+        }
+      } catch (err) {
+        const errorMessage = (err as Error).message;
+        errors.push(`${relatedExam.slot.startTime}-${relatedExam.slot.endTime}: ${errorMessage}`);
+      }
+    }
+    
+    await loadData();
+    setMoveSlotDialog(null);
+    
+    if (errors.length > 0) {
+      setError(errors.slice(0, 3).join(" | "));
+    }
+  };
+
   const handleMoveExam = async () => {
     if (!moveDialog) {
       return;
@@ -759,25 +985,40 @@ export const SchedulePage = () => {
       return;
     }
     setError(null);
-    try {
-      const response = await apiService.updateExam(exam.id, {
-        courseId: exam.course.id,
-        slotId: exam.slot.id,
-        roomId: moveDialog.roomId,
-        allocatedCount: exam.allocatedCount,
-      });
-      if (response.warning) {
-        setError(response.warning);
-        alert(response.warning);
+    
+    // Aynı sessionId'ye sahip tüm exam'ları bul (multi-slot ve multi-room exam'lar için)
+    const relatedExams = exam.sessionId
+      ? exams.filter((e) => e.sessionId === exam.sessionId && e.course.id === exam.course.id)
+      : [exam];
+    
+    // Tüm exam'ları yeni dersliğe taşı
+    const errors: string[] = [];
+    for (const relatedExam of relatedExams) {
+      try {
+        const response = await apiService.updateExam(relatedExam.id, {
+          courseId: relatedExam.course.id,
+          slotId: relatedExam.slot.id,
+          roomId: moveDialog.roomId,
+          allocatedCount: relatedExam.allocatedCount,
+        });
+        if (response.warning) {
+          errors.push(response.warning);
+        }
+      } catch (err) {
+        const errorMessage = (err as Error).message;
+        errors.push(`${relatedExam.slot.startTime}-${relatedExam.slot.endTime}: ${errorMessage}`);
       }
-      await loadData();
-      setMoveDialog(null);
-    } catch (err) {
-      const errorMessage = (err as Error).message;
-      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-        setToast(errorMessage);
+    }
+    
+    await loadData();
+    setMoveDialog(null);
+    
+    if (errors.length > 0) {
+      const uniqueErrors = Array.from(new Set(errors));
+      if (uniqueErrors.some((e) => e.includes("Bu ders icin gerekli derslik turu uygun degil"))) {
+        setToast(uniqueErrors.find((e) => e.includes("Bu ders icin gerekli derslik turu uygun degil")) || "");
       } else {
-        setError(errorMessage);
+        setError(uniqueErrors.slice(0, 3).join(" | "));
       }
     }
   };
@@ -857,18 +1098,14 @@ export const SchedulePage = () => {
               className={`card-list ${isOverUnscheduled ? "drop-over" : ""}`}
               ref={setUnscheduledRef}
             >
-              {unscheduledCourses.map((course) => {
+              {unscheduledCourses.courses.map((course) => {
                 const instructorName = course.instructor
                   ? `${course.instructor.firstName} ${course.instructor.lastName}`
                   : "Akademisyen yok";
                 
-                // Kalan öğrenci sayısını hesapla
+                // Kalan öğrenci sayısını hesapla (unscheduledCourses içindeki allocatedByCourse'u kullan)
                 const totalStudents = course.examSetting?.studentCount ?? 0;
-                const courseExams = exams.filter((exam) => exam.course.id === course.id);
-                const allocatedTotal = courseExams.reduce(
-                  (sum, exam) => sum + (exam.allocatedCount ?? 0),
-                  0
-                );
+                const allocatedTotal = unscheduledCourses.allocatedByCourse[course.id] ?? 0;
                 const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
                 
                 const extra =
@@ -891,7 +1128,7 @@ export const SchedulePage = () => {
                   </div>
                 );
               })}
-              {unscheduledCourses.length === 0 && <p>Tum dersler yerlesmis.</p>}
+              {unscheduledCourses.courses.length === 0 && <p>Tum dersler yerlesmis.</p>}
             </div>
           </aside>
 
@@ -955,6 +1192,24 @@ export const SchedulePage = () => {
               }}
             >
               Başka Dersliğe Taşı
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMoveSlotDialog({ examId: contextMenu.examId, slotId: "" });
+                setContextMenu(null);
+              }}
+            >
+              Başka Slota Taşı
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowRoomsDialog({ examId: contextMenu.examId });
+                setContextMenu(null);
+              }}
+            >
+              Bu Sınavın Dersliklerini Göster
             </button>
           </div>
         )}
@@ -1072,6 +1327,128 @@ export const SchedulePage = () => {
                     onClick={() => setMoveDialog(null)}
                   >
                     Vazgeç
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {moveSlotDialog && (() => {
+          const exam = exams.find((item) => item.id === moveSlotDialog.examId);
+          if (!exam) {
+            return null;
+          }
+          const availableSlots = getAvailableSlotsForExam(exam);
+          const weekDayLabels: Record<number, string> = {
+            1: "Pazartesi",
+            2: "Salı",
+            3: "Çarşamba",
+            4: "Perşembe",
+            5: "Cuma",
+            6: "Cumartesi",
+            7: "Pazar",
+          };
+          return (
+            <div className="modal-backdrop">
+              <div className="modal card">
+                <h3>Slot Seç</h3>
+                <p className="muted">
+                  Aynı günde boş ve uygun dersliklerin olduğu slot'lar listelenir.
+                </p>
+                <select
+                  value={moveSlotDialog.slotId}
+                  onChange={(event) =>
+                    setMoveSlotDialog({ ...moveSlotDialog, slotId: event.target.value })
+                  }
+                >
+                  <option value="">Slot seçiniz</option>
+                  {availableSlots.map((slot) => (
+                    <option key={slot.id} value={slot.id}>
+                      {weekDayLabels[slot.dayOfWeek]} - {slot.startTime}-{slot.endTime}
+                    </option>
+                  ))}
+                </select>
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={!moveSlotDialog.slotId}
+                    onClick={handleMoveExamToSlot}
+                  >
+                    Taşı
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setMoveSlotDialog(null)}
+                  >
+                    Vazgeç
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {showRoomsDialog && (() => {
+          const exam = exams.find((item) => item.id === showRoomsDialog.examId);
+          if (!exam) {
+            return null;
+          }
+          // Aynı ders ve aynı slot'taki tüm exam'ları bul
+          const relatedExams = exams.filter(
+            (e) => e.course.id === exam.course.id && e.slot.id === exam.slot.id
+          );
+          // sessionId varsa, aynı sessionId'ye sahip exam'ları da ekle
+          const sessionExams = exam.sessionId
+            ? exams.filter(
+                (e) => e.sessionId === exam.sessionId && 
+                       e.course.id === exam.course.id &&
+                       e.slot.id !== exam.slot.id
+              )
+            : [];
+          const allRelatedExams = [...relatedExams, ...sessionExams];
+          const uniqueRooms = Array.from(
+            new Map(allRelatedExams.map((e) => [e.room.id, e.room])).values()
+          );
+          return (
+            <div className="modal-backdrop">
+              <div className="modal card">
+                <h3>Bu Sınavın Derslikleri</h3>
+                <p className="muted">
+                  <strong>{exam.course.departmentShortCode}-{exam.course.courseCode} - {exam.course.name}</strong> dersinin sınavı aşağıdaki dersliklerde yapılıyor:
+                </p>
+                <ul style={{ listStyle: "none", padding: 0, margin: "16px 0" }}>
+                  {uniqueRooms.map((room) => {
+                    const roomExams = allRelatedExams.filter((e) => e.room.id === room.id);
+                    const totalStudents = roomExams.reduce(
+                      (sum, e) => sum + (e.allocatedCount ?? 0),
+                      0
+                    );
+                    return (
+                      <li key={room.id} style={{ padding: "8px 0", borderBottom: "1px solid #e2e8f0" }}>
+                        <strong>{room.name}</strong> ({room.roomType}) - {totalStudents} öğrenci
+                        {roomExams.length > 1 && (
+                          <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+                            {roomExams.map((e, idx) => (
+                              <span key={e.id}>
+                                {e.slot.startTime}-{e.slot.endTime}
+                                {idx < roomExams.length - 1 ? ", " : ""}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setShowRoomsDialog(null)}
+                  >
+                    Kapat
                   </button>
                 </div>
               </div>
