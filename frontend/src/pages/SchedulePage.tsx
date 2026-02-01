@@ -259,7 +259,9 @@ export const SchedulePage = () => {
               setError(response.warning);
               alert(response.warning);
             }
-            await loadData();
+            // Veritabanından güncel exam verilerini çek ve state'i güncelle
+            const freshExamData = await apiService.listExams();
+            setExams(freshExamData);
             return;
           } catch (err) {
             const errorMessage = (err as Error).message;
@@ -291,7 +293,9 @@ export const SchedulePage = () => {
             setError(response.warning);
             alert(response.warning);
           }
-          await loadData();
+          // Veritabanından güncel exam verilerini çek ve state'i güncelle
+          const freshExamData = await apiService.listExams();
+          setExams(freshExamData);
           return;
         } catch (err) {
           const errorMessage = (err as Error).message;
@@ -307,7 +311,9 @@ export const SchedulePage = () => {
 
       // Aynı slot'a aynı dersin birden fazla parçası bırakılabilir
       // Bu durumda, güncel exam verilerini kullanmak için API'den tekrar çek
+      // ve state'i güncelle ki unscheduledCourses doğru hesaplansın
       const freshExamData = await apiService.listExams();
+      setExams(freshExamData); // State'i güncelle
       courseExams = freshExamData.filter((exam) => exam.course.id === courseId);
       
       // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
@@ -348,7 +354,9 @@ export const SchedulePage = () => {
             setError(response.warning);
             alert(response.warning);
           }
-          await loadData();
+          // Veritabanından güncel exam verilerini çek ve state'i güncelle
+          const freshExamData = await apiService.listExams();
+          setExams(freshExamData);
           return;
         } catch (err) {
           const errorMessage = (err as Error).message;
@@ -382,7 +390,9 @@ export const SchedulePage = () => {
           setError(response.warning);
           alert(response.warning);
         }
-        await loadData();
+        // Veritabanından güncel exam verilerini çek ve state'i güncelle
+        const freshExamData = await apiService.listExams();
+        setExams(freshExamData);
       } catch (err) {
         const errorMessage = (err as Error).message;
         if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
@@ -570,13 +580,17 @@ export const SchedulePage = () => {
             // ignore
           }
         }
-        await loadData();
+        // Veritabanından güncel exam verilerini çek ve state'i güncelle
+        const freshExamDataAfterError = await apiService.listExams();
+        setExams(freshExamDataAfterError);
         setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
         return;
       }
     }
     
-    await loadData();
+    // Veritabanından güncel exam verilerini çek ve state'i güncelle
+    const freshExamData = await apiService.listExams();
+    setExams(freshExamData);
     
     if (errors.length > 0) {
       setError(errors.slice(0, 3).join(" | "));
@@ -666,7 +680,9 @@ export const SchedulePage = () => {
               setError(response.warning);
               alert(response.warning);
             }
-            await loadData();
+            // Veritabanından güncel exam verilerini çek ve state'i güncelle
+            const freshExamData = await apiService.listExams();
+            setExams(freshExamData);
             return;
           } catch (err) {
             const errorMessage = (err as Error).message;
@@ -692,7 +708,9 @@ export const SchedulePage = () => {
         setError(response.warning);
         alert(response.warning);
       }
-      await loadData();
+      // Veritabanından güncel exam verilerini çek ve state'i güncelle
+      const freshExamData = await apiService.listExams();
+      setExams(freshExamData);
     } catch (err) {
       const errorMessage = (err as Error).message;
       if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
@@ -707,7 +725,9 @@ export const SchedulePage = () => {
             console.error("Mevcut exam silinirken hata:", deleteErr);
           }
         }
-        await loadData();
+        // Veritabanından güncel exam verilerini çek ve state'i güncelle
+        const freshExamDataAfterDelete = await apiService.listExams();
+        setExams(freshExamDataAfterDelete);
         
         // Yeni slot'a yerleştir
         const totalStudents = exam.course.examSetting?.studentCount ?? 0;
@@ -735,7 +755,9 @@ export const SchedulePage = () => {
               setError(response.warning);
               alert(response.warning);
             }
-            await loadData();
+            // Veritabanından güncel exam verilerini çek ve state'i güncelle
+            const freshExamData = await apiService.listExams();
+            setExams(freshExamData);
           } catch (createErr) {
             const createErrorMessage = (createErr as Error).message;
             if (createErrorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
@@ -762,7 +784,9 @@ export const SchedulePage = () => {
     setError(null);
     try {
       await apiService.deleteExam(deleteDialog.examId, scope);
-      await loadData();
+      // Veritabanından güncel exam verilerini çek ve state'i güncelle
+      const freshExamData = await apiService.listExams();
+      setExams(freshExamData);
       setDeleteDialog(null);
     } catch (err) {
       setError((err as Error).message);
@@ -977,7 +1001,9 @@ export const SchedulePage = () => {
       }
     }
     
-    await loadData();
+    // Veritabanından güncel exam verilerini çek ve state'i güncelle
+    const freshExamData = await apiService.listExams();
+    setExams(freshExamData);
     setMoveSlotDialog(null);
     
     if (errors.length > 0) {
@@ -1020,7 +1046,9 @@ export const SchedulePage = () => {
       }
     }
     
-    await loadData();
+    // Veritabanından güncel exam verilerini çek ve state'i güncelle
+    const freshExamData = await apiService.listExams();
+    setExams(freshExamData);
     setMoveDialog(null);
     
     if (errors.length > 0) {
