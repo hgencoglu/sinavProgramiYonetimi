@@ -245,53 +245,62 @@ export const SchedulePage = () => {
     // Kursun bölüm ID'lerini al
     const courseDepartmentIds = course.departments?.map((dept) => dept.id) ?? [];
     
-    // Tüm uygun slotları bul
-    const availableSlots = slots.filter((slot) => {
-      // Aynı bölüm ve dönemde aynı gün başka sınav var mı kontrol et
-      if (courseDepartmentIds.length > 0) {
-        const hasSameDayConflict = exams.some((exam) => {
-          // Kendi dersinin exam'larını hariç tut
-          if (exam.course.id === course.id) return false;
+    // Tüm günleri ve tüm slotları tara - uygun slotları bul
+    const availableSlots = slots
+      .filter((slot) => {
+        // Aynı bölüm ve dönemde aynı gün başka sınav var mı kontrol et
+        if (courseDepartmentIds.length > 0) {
+          const hasSameDayConflict = exams.some((exam) => {
+            // Kendi dersinin exam'larını hariç tut
+            if (exam.course.id === course.id) return false;
+            
+            // Aynı gün mü?
+            if (exam.slot.dayOfWeek !== slot.dayOfWeek) return false;
+            
+            // Aynı dönem mi?
+            if (exam.course.term !== course.term) return false;
+            
+            // Aynı bölümlerden biri mi?
+            const examDepartmentIds = exam.course.departments?.map((dept) => dept.id) ?? [];
+            const hasCommonDepartment = courseDepartmentIds.some((deptId) =>
+              examDepartmentIds.includes(deptId)
+            );
+            
+            return hasCommonDepartment;
+          });
           
-          // Aynı gün mü?
-          if (exam.slot.dayOfWeek !== slot.dayOfWeek) return false;
+          // Eğer aynı gün başka sınav varsa, bu slot'u atla
+          if (hasSameDayConflict) return false;
+        }
+        
+        // Seçilen dersliklerden en az biri bu slot için uygun mu?
+        return autoAllocateDialog.selectedRoomIds.some((roomId) => {
+          const room = rooms.find((r) => r.id === roomId);
+          if (!room) return false;
           
-          // Aynı dönem mi?
-          if (exam.course.term !== course.term) return false;
-          
-          // Aynı bölümlerden biri mi?
-          const examDepartmentIds = exam.course.departments?.map((dept) => dept.id) ?? [];
-          const hasCommonDepartment = courseDepartmentIds.some((deptId) =>
-            examDepartmentIds.includes(deptId)
+          const occupied = exams.some(
+            (exam) => exam.slot.id === slot.id && exam.room.id === room.id
           );
-          
-          return hasCommonDepartment;
+          if (occupied) return false;
+          if (requiredRoomType && room.roomType !== requiredRoomType) return false;
+          return true;
         });
-        
-        // Eğer aynı gün başka sınav varsa, bu slot'u atla
-        if (hasSameDayConflict) return false;
-      }
-      
-      // Seçilen dersliklerden en az biri bu slot için uygun mu?
-      return autoAllocateDialog.selectedRoomIds.some((roomId) => {
-        const room = rooms.find((r) => r.id === roomId);
-        if (!room) return false;
-        
-        const occupied = exams.some(
-          (exam) => exam.slot.id === slot.id && exam.room.id === room.id
-        );
-        if (occupied) return false;
-        if (requiredRoomType && room.roomType !== requiredRoomType) return false;
-        return true;
+      })
+      .sort((a, b) => {
+        // Önce güne göre sırala (Pazartesi=1'den başlar)
+        if (a.dayOfWeek !== b.dayOfWeek) {
+          return a.dayOfWeek - b.dayOfWeek;
+        }
+        // Aynı günse saate göre sırala
+        return a.startTime.localeCompare(b.startTime);
       });
-    });
 
     if (availableSlots.length === 0) {
       setError("Seçilen derslikler için uygun zaman dilimi bulunamadi");
       return;
     }
 
-    // İlk uygun slot'u kullan
+    // En uygun slot'u seç (tüm günler ve slotlar taranmış, sıralanmış)
     const selectedSlot = availableSlots[0];
     
     // Seçilen derslikleri filtrele ve sırala
