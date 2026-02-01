@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { DndContext, DragEndEvent, DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
 import { ScheduleBoard } from "../components/ScheduleBoard";
@@ -852,6 +853,88 @@ export const SchedulePage = () => {
     }
   };
 
+  const handleDropExam = async (examId: string, slotId: string, roomId: string) => {
+    const exam = exams.find((item) => item.id === examId);
+    if (!exam) {
+      return;
+    }
+    setError(null);
+    
+    try {
+      const response = await apiService.updateExam(examId, {
+        courseId: exam.course.id,
+        slotId,
+        roomId,
+        allocatedCount: exam.allocatedCount,
+      });
+      if (response.warning) {
+        setError(response.warning);
+        alert(response.warning);
+      }
+      // Veritabanından güncel exam verilerini çek ve state'i güncelle
+      const freshExamData = await apiService.listExams();
+      setExams(freshExamData);
+    } catch (err) {
+      const errorMessage = (err as Error).message;
+      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
+        setToast(errorMessage);
+      } else {
+        setError(errorMessage);
+      }
+    }
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    console.log("Drag başladı:", { activeId: event.active.id, activeData: event.active.data.current });
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over) {
+      console.log("Drag iptal edildi: over yok");
+      return;
+    }
+
+    const overId = String(over.id);
+    const activeId = String(active.id);
+    console.log("Drag end:", { activeId, overId, activeData: active.data.current });
+
+    // cell:slotId:roomId formatını parse et
+    if (!overId.startsWith("cell:")) {
+      console.warn("Beklenmeyen over.id formatı:", overId);
+      return;
+    }
+
+    const parts = overId.split(":");
+    if (parts.length !== 3) {
+      console.warn("Hatalı cell ID formatı:", overId);
+      return;
+    }
+
+    const [, slotId, roomId] = parts;
+    if (!slotId || !roomId) {
+      console.warn("Eksik slotId veya roomId:", { slotId, roomId });
+      return;
+    }
+
+    const data = active.data.current as { type: string; examId?: string };
+    if (data.type === "exam" && data.examId) {
+      console.log("Sınav taşınıyor:", { examId: data.examId, slotId, roomId });
+      handleDropExam(data.examId, slotId, roomId);
+    } else {
+      console.warn("Bilinmeyen drag tipi veya eksik ID:", data);
+    }
+  };
+
+  // Touch ve pointer desteği için sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 5,
+      },
+    })
+  );
+
   useEffect(() => {
     const closeMenu = () => {
       setContextMenu(null);
@@ -885,13 +968,14 @@ export const SchedulePage = () => {
   }, [selectedExamId]);
 
   return (
-    <div className="page">
-      <h2>Sınav Programı</h2>
+    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+      <div className="page">
+        <h2>Sınav Programı</h2>
 
-      {toast && <div className="toast">{toast}</div>}
-      {error && <div className="error">{error}</div>}
+        {toast && <div className="toast">{toast}</div>}
+        {error && <div className="error">{error}</div>}
 
-      <div className="schedule-layout">
+        <div className="schedule-layout">
         <aside className="schedule-sidebar card">
           <h3>Atanmayan Dersler</h3>
           <label>
@@ -1345,6 +1429,7 @@ export const SchedulePage = () => {
             </div>
           );
         })()}
-    </div>
+      </div>
+    </DndContext>
   );
 };
