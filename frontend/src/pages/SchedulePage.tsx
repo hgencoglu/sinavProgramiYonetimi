@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { DndContext, DragEndEvent, DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
 import { ScheduleBoard } from "../components/ScheduleBoard";
@@ -777,149 +776,6 @@ export const SchedulePage = () => {
     }
   };
 
-  const handleDropExam = async (examId: string, slotId: string, roomId: string) => {
-    const exam = exams.find((item) => item.id === examId);
-    if (!exam) {
-      return;
-    }
-    setError(null);
-    
-    // Aynı sessionId'ye sahip tüm exam'ları bul (peş peşe slotlar)
-    const relatedExams = exam.sessionId
-      ? exams.filter(
-          (e) => e.sessionId === exam.sessionId && e.course.id === exam.course.id
-        )
-      : [exam];
-    
-    // Exam'ları slot'larına göre sırala (gün ve saat)
-    const sortedExams = [...relatedExams].sort((a, b) => {
-      if (a.slot.dayOfWeek !== b.slot.dayOfWeek) {
-        return a.slot.dayOfWeek - b.slot.dayOfWeek;
-      }
-      return a.slot.startTime.localeCompare(b.slot.startTime);
-    });
-    
-    // İlk slot'u bul (en erken)
-    const firstSlot = sortedExams[0].slot;
-    
-    // Yeni slot'u bul (hedef slot)
-    const targetSlot = slots.find((s) => s.id === slotId);
-    if (!targetSlot) {
-      setError("Hedef slot bulunamadi");
-      return;
-    }
-    
-    // Slot farkını hesapla (aynı gün içinde kaç slot ileri/geri)
-    // Önce aynı gün içindeki slot'ları bul
-    const sameDaySlots = slots
-      .filter((s) => s.dayOfWeek === firstSlot.dayOfWeek)
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
-    
-    const firstSlotIndex = sameDaySlots.findIndex((s) => s.id === firstSlot.id);
-    const targetDaySlots = slots
-      .filter((s) => s.dayOfWeek === targetSlot.dayOfWeek)
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
-    
-    const targetSlotIndex = targetDaySlots.findIndex((s) => s.id === slotId);
-    
-    if (firstSlotIndex === -1 || targetSlotIndex === -1) {
-      setError("Slot indeksleri bulunamadi");
-      return;
-    }
-    
-    // Her exam'ı yeni slot'una taşı
-    const errors: string[] = [];
-    const warnings: string[] = [];
-    
-    for (let i = 0; i < sortedExams.length; i++) {
-      const currentExam = sortedExams[i];
-      const slotOffset = i; // Peş peşe slotlar için offset
-      const newSlotIndex = targetSlotIndex + slotOffset;
-      
-      if (newSlotIndex >= targetDaySlots.length) {
-        errors.push(`Slot ${i + 1} icin yeterli slot bulunamadi`);
-        continue;
-      }
-      
-      const newSlot = targetDaySlots[newSlotIndex];
-      
-      try {
-        const response = await apiService.updateExam(currentExam.id, {
-          courseId: currentExam.course.id,
-          slotId: newSlot.id,
-          roomId: roomId, // Aynı dersliğe taşı
-          allocatedCount: currentExam.allocatedCount,
-        });
-        if (response.warning) {
-          warnings.push(response.warning);
-        }
-      } catch (err) {
-        const errorMessage = (err as Error).message;
-        errors.push(`Slot ${i + 1}: ${errorMessage}`);
-      }
-    }
-    
-    // Veritabanından güncel exam verilerini çek ve state'i güncelle
-    const freshExamData = await apiService.listExams();
-    setExams(freshExamData);
-    
-    if (errors.length > 0) {
-      setError(errors.slice(0, 3).join(" | "));
-    } else if (warnings.length > 0) {
-      setError(warnings.slice(0, 3).join(" | "));
-    }
-  };
-
-  const handleDragStart = (event: DragStartEvent) => {
-    console.log("Drag başladı:", { activeId: event.active.id, activeData: event.active.data.current });
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over) {
-      console.log("Drag iptal edildi: over yok");
-      return;
-    }
-
-    const overId = String(over.id);
-    const activeId = String(active.id);
-    console.log("Drag end:", { activeId, overId, activeData: active.data.current });
-
-    // cell:slotId:roomId formatını parse et
-    if (!overId.startsWith("cell:")) {
-      console.warn("Beklenmeyen over.id formatı:", overId);
-      return;
-    }
-
-    const parts = overId.split(":");
-    if (parts.length !== 3) {
-      console.warn("Hatalı cell ID formatı:", overId);
-      return;
-    }
-
-    const [, slotId, roomId] = parts;
-    if (!slotId || !roomId) {
-      console.warn("Eksik slotId veya roomId:", { slotId, roomId });
-      return;
-    }
-
-    const data = active.data.current as { type: string; examId?: string };
-    if (data.type === "exam" && data.examId) {
-      console.log("Sınav taşınıyor:", { examId: data.examId, slotId, roomId });
-      handleDropExam(data.examId, slotId, roomId);
-    } else {
-      console.warn("Bilinmeyen drag tipi veya eksik ID:", data);
-    }
-  };
-
-  // Touch ve pointer desteği için sensors
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 5,
-      },
-    })
-  );
 
   useEffect(() => {
     const closeMenu = () => {
@@ -954,8 +810,7 @@ export const SchedulePage = () => {
   }, [selectedExamId]);
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className="page">
+    <div className="page">
         <h2>Sınav Programı</h2>
 
         {toast && <div className="toast">{toast}</div>}
@@ -1503,6 +1358,6 @@ export const SchedulePage = () => {
           );
         })()}
       </div>
-    </DndContext>
+    </div>
   );
 };
