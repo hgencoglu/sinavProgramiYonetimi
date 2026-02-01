@@ -1347,20 +1347,11 @@ export const SchedulePage = () => {
             });
           });
 
-          // İlk uygun slot'u kullan (eğer varsa)
-          const selectedSlot = availableSlots.length > 0 ? availableSlots[0] : null;
-          
-          // Uygun derslikleri bul
-          const availableRooms = selectedSlot
-            ? rooms.filter((room) => {
-                const occupied = exams.some(
-                  (exam) => exam.slot.id === selectedSlot.id && exam.room.id === room.id
-                );
-                if (occupied) return false;
-                if (requiredRoomType && room.roomType !== requiredRoomType) return false;
-                return true;
-              })
-            : [];
+          // Tüm uygun derslikleri listele (sadece requiredRoomType kontrolü ile)
+          const availableRooms = rooms.filter((room) => {
+            if (requiredRoomType && room.roomType !== requiredRoomType) return false;
+            return true;
+          });
 
           const toggleRoomSelection = (roomId: string) => {
             setAutoAllocateDialog((prev) => {
