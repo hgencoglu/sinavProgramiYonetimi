@@ -1042,7 +1042,6 @@ export const SchedulePage = () => {
             </div>
           );
         })()}
-      </div>
     </div>
   );
 };
