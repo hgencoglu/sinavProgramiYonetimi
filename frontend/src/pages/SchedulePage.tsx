@@ -771,28 +771,70 @@ export const SchedulePage = () => {
     }
     setError(null);
     
-    // Aynı sessionId'ye sahip tüm exam'ları bul (multi-slot ve multi-room exam'lar için)
-    const relatedExams = exam.sessionId
-      ? exams.filter((e) => e.sessionId === exam.sessionId && e.course.id === exam.course.id)
-      : [exam];
+    // Aynı slot ve aynı dersin tüm exam'larını bul (tüm dersliklerdeki)
+    const relatedExams = exams.filter(
+      (e) => e.course.id === exam.course.id && e.slot.id === exam.slot.id
+    );
     
-    // Tüm exam'ları yeni dersliğe taşı
-    const errors: string[] = [];
-    for (const relatedExam of relatedExams) {
+    // Yeni dersliği bul
+    const targetRoom = rooms.find((r) => r.id === moveDialog.roomId);
+    if (!targetRoom) {
+      setError("Derslik bulunamadi");
+      setMoveDialog(null);
+      return;
+    }
+    
+    // Toplam öğrenci sayısını hesapla
+    const totalStudents = relatedExams.reduce(
+      (sum, e) => sum + (e.allocatedCount ?? 0),
+      0
+    );
+    
+    // Derslik kapasitesini kontrol et
+    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
+    if (requiredRoomType && targetRoom.roomType !== requiredRoomType) {
+      setToast("Bu ders icin gerekli derslik turu uygun degil");
+      setMoveDialog(null);
+      return;
+    }
+    
+    if (targetRoom.capacity < totalStudents) {
+      setError("Derslik kapasitesi yetersiz");
+      setMoveDialog(null);
+      return;
+    }
+    
+    // Tüm exam'ları sil
+    for (const existingExam of relatedExams) {
       try {
-        const response = await apiService.updateExam(relatedExam.id, {
-          courseId: relatedExam.course.id,
-          slotId: relatedExam.slot.id,
-          roomId: moveDialog.roomId,
-          allocatedCount: relatedExam.allocatedCount,
-        });
-        if (response.warning) {
-          errors.push(response.warning);
-        }
+        await apiService.deleteExam(existingExam.id, "room");
       } catch (err) {
-        const errorMessage = (err as Error).message;
-        errors.push(`${relatedExam.slot.startTime}-${relatedExam.slot.endTime}: ${errorMessage}`);
+        console.error("Mevcut exam silinirken hata:", err);
       }
+    }
+    
+    // Veritabanından güncel exam verilerini çek
+    const freshExamDataAfterDelete = await apiService.listExams();
+    setExams(freshExamDataAfterDelete);
+    
+    // Yeni dersliğe tüm öğrencileri yerleştir
+    const errors: string[] = [];
+    let sessionId: string | null = relatedExams[0]?.sessionId ?? null;
+    
+    try {
+      const response = await apiService.createExam({
+        courseId: exam.course.id,
+        slotId: exam.slot.id,
+        roomId: moveDialog.roomId,
+        allocatedCount: totalStudents,
+        sessionId: sessionId ?? undefined,
+      });
+      if (response.warning) {
+        errors.push(response.warning);
+      }
+    } catch (err) {
+      const errorMessage = (err as Error).message;
+      errors.push(errorMessage);
     }
     
     // Veritabanından güncel exam verilerini çek ve state'i güncelle
