@@ -784,27 +784,89 @@ export const SchedulePage = () => {
     }
     setError(null);
     
-    try {
-      const response = await apiService.updateExam(examId, {
-        courseId: exam.course.id,
-        slotId,
-        roomId,
-        allocatedCount: exam.allocatedCount,
-      });
-      if (response.warning) {
-        setError(response.warning);
-        alert(response.warning);
+    // Aynı sessionId'ye sahip tüm exam'ları bul (peş peşe slotlar)
+    const relatedExams = exam.sessionId
+      ? exams.filter(
+          (e) => e.sessionId === exam.sessionId && e.course.id === exam.course.id
+        )
+      : [exam];
+    
+    // Exam'ları slot'larına göre sırala (gün ve saat)
+    const sortedExams = [...relatedExams].sort((a, b) => {
+      if (a.slot.dayOfWeek !== b.slot.dayOfWeek) {
+        return a.slot.dayOfWeek - b.slot.dayOfWeek;
       }
-      // Veritabanından güncel exam verilerini çek ve state'i güncelle
-      const freshExamData = await apiService.listExams();
-      setExams(freshExamData);
-    } catch (err) {
-      const errorMessage = (err as Error).message;
-      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-        setToast(errorMessage);
-      } else {
-        setError(errorMessage);
+      return a.slot.startTime.localeCompare(b.slot.startTime);
+    });
+    
+    // İlk slot'u bul (en erken)
+    const firstSlot = sortedExams[0].slot;
+    
+    // Yeni slot'u bul (hedef slot)
+    const targetSlot = slots.find((s) => s.id === slotId);
+    if (!targetSlot) {
+      setError("Hedef slot bulunamadi");
+      return;
+    }
+    
+    // Slot farkını hesapla (aynı gün içinde kaç slot ileri/geri)
+    // Önce aynı gün içindeki slot'ları bul
+    const sameDaySlots = slots
+      .filter((s) => s.dayOfWeek === firstSlot.dayOfWeek)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    
+    const firstSlotIndex = sameDaySlots.findIndex((s) => s.id === firstSlot.id);
+    const targetDaySlots = slots
+      .filter((s) => s.dayOfWeek === targetSlot.dayOfWeek)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    
+    const targetSlotIndex = targetDaySlots.findIndex((s) => s.id === slotId);
+    
+    if (firstSlotIndex === -1 || targetSlotIndex === -1) {
+      setError("Slot indeksleri bulunamadi");
+      return;
+    }
+    
+    // Her exam'ı yeni slot'una taşı
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    
+    for (let i = 0; i < sortedExams.length; i++) {
+      const currentExam = sortedExams[i];
+      const slotOffset = i; // Peş peşe slotlar için offset
+      const newSlotIndex = targetSlotIndex + slotOffset;
+      
+      if (newSlotIndex >= targetDaySlots.length) {
+        errors.push(`Slot ${i + 1} icin yeterli slot bulunamadi`);
+        continue;
       }
+      
+      const newSlot = targetDaySlots[newSlotIndex];
+      
+      try {
+        const response = await apiService.updateExam(currentExam.id, {
+          courseId: currentExam.course.id,
+          slotId: newSlot.id,
+          roomId: roomId, // Aynı dersliğe taşı
+          allocatedCount: currentExam.allocatedCount,
+        });
+        if (response.warning) {
+          warnings.push(response.warning);
+        }
+      } catch (err) {
+        const errorMessage = (err as Error).message;
+        errors.push(`Slot ${i + 1}: ${errorMessage}`);
+      }
+    }
+    
+    // Veritabanından güncel exam verilerini çek ve state'i güncelle
+    const freshExamData = await apiService.listExams();
+    setExams(freshExamData);
+    
+    if (errors.length > 0) {
+      setError(errors.slice(0, 3).join(" | "));
+    } else if (warnings.length > 0) {
+      setError(warnings.slice(0, 3).join(" | "));
     }
   };
 
