@@ -35,6 +35,10 @@ export const SchedulePage = () => {
     examId: string;
     slotId: string;
   } | null>(null);
+  const [moveDayDialog, setMoveDayDialog] = useState<{
+    examId: string;
+    slotId: string;
+  } | null>(null);
   const [showRoomsDialog, setShowRoomsDialog] = useState<{
     examId: string;
   } | null>(null);
@@ -444,12 +448,12 @@ export const SchedulePage = () => {
     return available.sort((a, b) => a.name.localeCompare(b.name, "tr"));
   };
 
-  const getAvailableSlotsForExam = (exam: Exam) => {
-    // Aynı gün ve uygun dersliklerin olduğu slot'ları bul
+  const getAvailableSlotsForExam = (exam: Exam, allowDifferentDay: boolean = false) => {
+    // Uygun dersliklerin olduğu slot'ları bul
     const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
     const available = slots.filter((slot) => {
-      // Aynı gün mü?
-      if (slot.dayOfWeek !== exam.slot.dayOfWeek) return false;
+      // Aynı gün mü? (eğer allowDifferentDay false ise)
+      if (!allowDifferentDay && slot.dayOfWeek !== exam.slot.dayOfWeek) return false;
       
       // Bu slot için uygun derslik var mı?
       return rooms.some((room) => {
@@ -468,6 +472,10 @@ export const SchedulePage = () => {
     });
 
     return available.sort((a, b) => {
+      // Önce güne göre, sonra saate göre sırala
+      if (a.dayOfWeek !== b.dayOfWeek) {
+        return a.dayOfWeek - b.dayOfWeek;
+      }
       const timeA = `${a.startTime}-${a.endTime}`;
       const timeB = `${b.startTime}-${b.endTime}`;
       return timeA.localeCompare(timeB);
@@ -485,10 +493,8 @@ export const SchedulePage = () => {
     }
     setError(null);
     
-    // Aynı sessionId'ye sahip tüm exam'ları bul (multi-slot ve multi-room exam'lar için)
-    const relatedExams = exam.sessionId
-      ? exams.filter((e) => e.sessionId === exam.sessionId && e.course.id === exam.course.id)
-      : [exam];
+    // Aynı dersin tüm exam'larını bul (tüm dersliklerdeki ve tüm slot'lardaki)
+    const courseExams = exams.filter((e) => e.course.id === exam.course.id);
     
     // Yeni slot için uygun derslik bul
     const newSlot = slots.find((s) => s.id === moveSlotDialog.slotId);
@@ -499,17 +505,33 @@ export const SchedulePage = () => {
     }
     
     const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
+    const totalStudents = exam.course.examSetting?.studentCount ?? 0;
+    
+    // Tüm exam'ları sil
+    for (const existingExam of courseExams) {
+      try {
+        await apiService.deleteExam(existingExam.id, "group");
+      } catch (err) {
+        console.error("Mevcut exam silinirken hata:", err);
+      }
+    }
+    
+    // Veritabanından güncel exam verilerini çek
+    const freshExamDataAfterDelete = await apiService.listExams();
+    setExams(freshExamDataAfterDelete);
+    
+    // Yeni slot için uygun derslikleri bul
     const availableRooms = rooms.filter((room) => {
       if (requiredRoomType && room.roomType !== requiredRoomType) {
         return false;
       }
-      const occupied = exams.some(
+      const occupied = freshExamDataAfterDelete.some(
         (item) => item.slot.id === newSlot.id && item.room.id === room.id
       );
       if (occupied) {
         return false;
       }
-      return room.capacity >= exam.allocatedCount;
+      return true;
     });
     
     if (availableRooms.length === 0) {
@@ -518,39 +540,74 @@ export const SchedulePage = () => {
       return;
     }
     
-    // İlk uygun dersliği kullan
-    const targetRoom = availableRooms[0];
+    // Küçükten büyüğe sırala (kapasiteye göre)
+    const sortedRooms = [...availableRooms].sort((a, b) => a.capacity - b.capacity);
     
-    // Tüm exam'ları yeni slot'a taşı
-    const errors: string[] = [];
-    for (const relatedExam of relatedExams) {
-      try {
-        // Her exam için aynı slot'ta mı kontrol et
-        const targetSlot = relatedExam.slot.id === exam.slot.id 
-          ? newSlot 
-          : slots.find((s) => {
-              // Follow-up slot'u bul (aynı gün, mevcut slot'un endTime'ından sonra başlayan)
-              return s.dayOfWeek === newSlot.dayOfWeek && 
-                     s.startTime === newSlot.endTime;
-            });
-        
-        if (!targetSlot) {
-          errors.push(`${relatedExam.slot.startTime}-${relatedExam.slot.endTime}: Uygun slot bulunamadi`);
-          continue;
+    // Öğrencileri dağıt
+    let remaining = totalStudents;
+    const allocations: { roomId: string; allocatedCount: number }[] = [];
+    
+    for (let i = 0; i < sortedRooms.length; i++) {
+      const room = sortedRooms[i];
+      const isLastRoom = i === sortedRooms.length - 1;
+      
+      if (isLastRoom) {
+        if (remaining > 0) {
+          allocations.push({
+            roomId: room.id,
+            allocatedCount: remaining,
+          });
         }
-        
-        const response = await apiService.updateExam(relatedExam.id, {
-          courseId: relatedExam.course.id,
-          slotId: targetSlot.id,
-          roomId: targetRoom.id,
-          allocatedCount: relatedExam.allocatedCount,
+        break;
+      }
+      
+      if (remaining > 0) {
+        const maxAllocation = Math.floor(room.capacity * 0.9);
+        const allocated = Math.min(maxAllocation, remaining);
+        allocations.push({
+          roomId: room.id,
+          allocatedCount: allocated,
         });
+        remaining -= allocated;
+      }
+    }
+    
+    // Tüm yerleştirmeleri yap
+    const errors: string[] = [];
+    const createdExamIds: string[] = [];
+    let sessionId: string | null = null;
+    
+    for (const allocation of allocations) {
+      try {
+        const response = await apiService.createExam({
+          courseId: exam.course.id,
+          slotId: newSlot.id,
+          roomId: allocation.roomId,
+          allocatedCount: allocation.allocatedCount,
+          sessionId: sessionId ?? undefined,
+        });
+        createdExamIds.push(response.exam.id);
+        sessionId = response.exam.sessionId ?? sessionId;
         if (response.warning) {
           errors.push(response.warning);
         }
       } catch (err) {
         const errorMessage = (err as Error).message;
-        errors.push(`${relatedExam.slot.startTime}-${relatedExam.slot.endTime}: ${errorMessage}`);
+        errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
+        // Rollback: oluşturulan sınavları sil
+        for (const examId of createdExamIds) {
+          try {
+            await apiService.deleteExam(examId);
+          } catch {
+            // ignore
+          }
+        }
+        // Veritabanından güncel exam verilerini çek ve state'i güncelle
+        const freshExamDataAfterError = await apiService.listExams();
+        setExams(freshExamDataAfterError);
+        setMoveSlotDialog(null);
+        setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
+        return;
       }
     }
     
@@ -558,6 +615,145 @@ export const SchedulePage = () => {
     const freshExamData = await apiService.listExams();
     setExams(freshExamData);
     setMoveSlotDialog(null);
+    
+    if (errors.length > 0) {
+      setError(errors.slice(0, 3).join(" | "));
+    }
+  };
+
+  const handleMoveExamToDay = async () => {
+    if (!moveDayDialog) {
+      return;
+    }
+    const exam = exams.find((item) => item.id === moveDayDialog.examId);
+    if (!exam) {
+      setMoveDayDialog(null);
+      return;
+    }
+    setError(null);
+    
+    // Aynı dersin tüm exam'larını bul (tüm dersliklerdeki ve tüm slot'lardaki)
+    const courseExams = exams.filter((e) => e.course.id === exam.course.id);
+    
+    // Yeni slot için uygun derslik bul
+    const newSlot = slots.find((s) => s.id === moveDayDialog.slotId);
+    if (!newSlot) {
+      setError("Slot bulunamadi");
+      setMoveDayDialog(null);
+      return;
+    }
+    
+    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
+    const totalStudents = exam.course.examSetting?.studentCount ?? 0;
+    
+    // Tüm exam'ları sil
+    for (const existingExam of courseExams) {
+      try {
+        await apiService.deleteExam(existingExam.id, "group");
+      } catch (err) {
+        console.error("Mevcut exam silinirken hata:", err);
+      }
+    }
+    
+    // Veritabanından güncel exam verilerini çek
+    const freshExamDataAfterDelete = await apiService.listExams();
+    setExams(freshExamDataAfterDelete);
+    
+    // Yeni slot için uygun derslikleri bul
+    const availableRooms = rooms.filter((room) => {
+      if (requiredRoomType && room.roomType !== requiredRoomType) {
+        return false;
+      }
+      const occupied = freshExamDataAfterDelete.some(
+        (item) => item.slot.id === newSlot.id && item.room.id === room.id
+      );
+      if (occupied) {
+        return false;
+      }
+      return true;
+    });
+    
+    if (availableRooms.length === 0) {
+      setError("Yeni slot icin uygun derslik bulunamadi");
+      setMoveDayDialog(null);
+      return;
+    }
+    
+    // Küçükten büyüğe sırala (kapasiteye göre)
+    const sortedRooms = [...availableRooms].sort((a, b) => a.capacity - b.capacity);
+    
+    // Öğrencileri dağıt
+    let remaining = totalStudents;
+    const allocations: { roomId: string; allocatedCount: number }[] = [];
+    
+    for (let i = 0; i < sortedRooms.length; i++) {
+      const room = sortedRooms[i];
+      const isLastRoom = i === sortedRooms.length - 1;
+      
+      if (isLastRoom) {
+        if (remaining > 0) {
+          allocations.push({
+            roomId: room.id,
+            allocatedCount: remaining,
+          });
+        }
+        break;
+      }
+      
+      if (remaining > 0) {
+        const maxAllocation = Math.floor(room.capacity * 0.9);
+        const allocated = Math.min(maxAllocation, remaining);
+        allocations.push({
+          roomId: room.id,
+          allocatedCount: allocated,
+        });
+        remaining -= allocated;
+      }
+    }
+    
+    // Tüm yerleştirmeleri yap
+    const errors: string[] = [];
+    const createdExamIds: string[] = [];
+    let sessionId: string | null = null;
+    
+    for (const allocation of allocations) {
+      try {
+        const response = await apiService.createExam({
+          courseId: exam.course.id,
+          slotId: newSlot.id,
+          roomId: allocation.roomId,
+          allocatedCount: allocation.allocatedCount,
+          sessionId: sessionId ?? undefined,
+        });
+        createdExamIds.push(response.exam.id);
+        sessionId = response.exam.sessionId ?? sessionId;
+        if (response.warning) {
+          errors.push(response.warning);
+        }
+      } catch (err) {
+        const errorMessage = (err as Error).message;
+        errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
+        // Rollback: oluşturulan sınavları sil
+        for (const examId of createdExamIds) {
+          try {
+            await apiService.deleteExam(examId);
+          } catch {
+            // ignore
+          }
+        }
+        // Veritabanından güncel exam verilerini çek ve state'i güncelle
+        const freshExamDataAfterError = await apiService.listExams();
+        setExams(freshExamDataAfterError);
+        setMoveDayDialog(null);
+        setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
+        return;
+      }
+    }
+    
+    // Veritabanından güncel exam verilerini çek ve state'i güncelle
+    const freshExamData = await apiService.listExams();
+    setExams(freshExamData);
+    setMoveDayDialog(null);
     
     if (errors.length > 0) {
       setError(errors.slice(0, 3).join(" | "));
@@ -792,6 +988,15 @@ export const SchedulePage = () => {
             <button
               type="button"
               onClick={() => {
+                setMoveDayDialog({ examId: contextMenu.examId, slotId: "" });
+                setContextMenu(null);
+              }}
+            >
+              Başka Güne Taşı
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setShowRoomsDialog({ examId: contextMenu.examId });
                 setContextMenu(null);
               }}
@@ -968,6 +1173,62 @@ export const SchedulePage = () => {
                     type="button"
                     className="secondary"
                     onClick={() => setMoveSlotDialog(null)}
+                  >
+                    Vazgeç
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {moveDayDialog && (() => {
+          const exam = exams.find((item) => item.id === moveDayDialog.examId);
+          if (!exam) {
+            return null;
+          }
+          const availableSlots = getAvailableSlotsForExam(exam, true);
+          const weekDayLabels: Record<number, string> = {
+            1: "Pazartesi",
+            2: "Salı",
+            3: "Çarşamba",
+            4: "Perşembe",
+            5: "Cuma",
+            6: "Cumartesi",
+            7: "Pazar",
+          };
+          return (
+            <div className="modal-backdrop">
+              <div className="modal card">
+                <h3>Gün ve Slot Seç</h3>
+                <p className="muted">
+                  Tüm günlerde boş ve uygun dersliklerin olduğu slot'lar listelenir.
+                </p>
+                <select
+                  value={moveDayDialog.slotId}
+                  onChange={(event) =>
+                    setMoveDayDialog({ ...moveDayDialog, slotId: event.target.value })
+                  }
+                >
+                  <option value="">Slot seçiniz</option>
+                  {availableSlots.map((slot) => (
+                    <option key={slot.id} value={slot.id}>
+                      {weekDayLabels[slot.dayOfWeek]} - {slot.startTime}-{slot.endTime}
+                    </option>
+                  ))}
+                </select>
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={!moveDayDialog.slotId}
+                    onClick={handleMoveExamToDay}
+                  >
+                    Taşı
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setMoveDayDialog(null)}
                   >
                     Vazgeç
                   </button>
