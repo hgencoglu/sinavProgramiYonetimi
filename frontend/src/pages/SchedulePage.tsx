@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { DndContext, DragEndEvent, DragStartEvent, useDroppable, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { apiService } from "../api/ApiService";
 import { Course, Department, Exam, ExamSlot, Room } from "../api/types";
 import { ScheduleBoard } from "../components/ScheduleBoard";
-import { DraggableCard } from "../components/DraggableCard";
 
 export const SchedulePage = () => {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -182,236 +180,6 @@ export const SchedulePage = () => {
   }, [courses, exams, selectedDepartmentId, selectedTerm]);
 
 
-  const handleDropCourse = async (courseId: string, slotId: string, roomId: string) => {
-    setError(null);
-    try {
-      let warningShown = false;
-      const course = courses.find((item) => item.id === courseId);
-      const room = rooms.find((item) => item.id === roomId);
-      if (!course || !room) {
-        return;
-      }
-
-      const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
-      if (requiredRoomType && room.roomType !== requiredRoomType) {
-        setToast("Bu ders icin gerekli derslik turu uygun degil");
-        return;
-      }
-
-      // Güncel exam verilerini kullan (aynı slot'a birden fazla parça bırakılabilir)
-      let courseExams = exams.filter((exam) => exam.course.id === courseId);
-      const existingSlot = courseExams[0]?.slot.id;
-      
-      const totalStudents = course.examSetting?.studentCount ?? 0;
-      
-      // Eğer ders zaten başka slot'a atanmışsa, mevcut exam'ları sil
-      if (existingSlot && existingSlot !== slotId && courseExams.length > 0) {
-        // Önce mevcut allocated total'i hesapla (silmeden önce)
-        const allocatedTotalBeforeDelete = courseExams.reduce(
-          (sum, exam) => sum + (exam.allocatedCount ?? 0),
-          0
-        );
-        
-        // Tüm mevcut exam'ları sil (group olarak - tüm parçaları)
-        for (const existingExam of courseExams) {
-          try {
-            await apiService.deleteExam(existingExam.id, "group");
-          } catch (err) {
-            console.error("Mevcut exam silinirken hata:", err);
-          }
-        }
-        // Verileri yeniden yükle
-        await loadData();
-        // loadData() sonrası exams state'i güncellenmiş olacak, tekrar filtrele
-        // Ama state güncellemesi asenkron olduğu için API'den tekrar çek
-        const freshExamData = await apiService.listExams();
-        courseExams = freshExamData.filter((exam) => exam.course.id === courseId);
-        
-        // Silme sonrası allocated total'i hesapla
-        const allocatedTotal = courseExams.reduce(
-          (sum, exam) => sum + (exam.allocatedCount ?? 0),
-          0
-        );
-        const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
-        
-        // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
-        const existingSessionId = courseExams[0]?.sessionId ?? null;
-        
-        if (totalStudents > 0 && room.capacity < remaining) {
-          // Manuel yerleştirme: Sadece bu dersliğe sığan kadar öğrenci yerleştir
-          const maxAllocation = Math.floor(room.capacity * 0.9);
-          const allocatedCount = Math.min(remaining, maxAllocation);
-          
-          if (allocatedCount <= 0) {
-            setError("Derslik kapasitesi yetersiz");
-            return;
-          }
-          
-          try {
-            const response = await apiService.createExam({
-              courseId,
-              slotId,
-              roomId,
-              allocatedCount,
-              sessionId: existingSessionId ?? undefined,
-            });
-            if (response.warning) {
-              setError(response.warning);
-              alert(response.warning);
-            }
-            // Veritabanından güncel exam verilerini çek ve state'i güncelle
-            const freshExamData = await apiService.listExams();
-            setExams(freshExamData);
-            return;
-          } catch (err) {
-            const errorMessage = (err as Error).message;
-            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-              setToast(errorMessage);
-              return;
-            } else {
-              setError(errorMessage);
-              return;
-            }
-          }
-        }
-        
-        // Tek derslik yeterli olduğunda, kalan tüm öğrencileri yerleştir
-        let allocatedCount: number | undefined;
-        if (totalStudents > 0) {
-          allocatedCount = remaining;
-        }
-        
-        try {
-          const response = await apiService.createExam({
-            courseId,
-            slotId,
-            roomId,
-            allocatedCount,
-            sessionId: existingSessionId ?? undefined,
-          });
-          if (response.warning) {
-            setError(response.warning);
-            alert(response.warning);
-          }
-          // Veritabanından güncel exam verilerini çek ve state'i güncelle
-          const freshExamData = await apiService.listExams();
-          setExams(freshExamData);
-          return;
-        } catch (err) {
-          const errorMessage = (err as Error).message;
-          if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-            setToast(errorMessage);
-            return;
-          } else {
-            setError(errorMessage);
-            return;
-          }
-        }
-      }
-
-      // Aynı slot'a aynı dersin birden fazla parçası bırakılabilir
-      // Bu durumda, güncel exam verilerini kullanmak için API'den tekrar çek
-      // ve state'i güncelle ki unscheduledCourses doğru hesaplansın
-      const freshExamData = await apiService.listExams();
-      setExams(freshExamData); // State'i güncelle
-      courseExams = freshExamData.filter((exam) => exam.course.id === courseId);
-      
-      // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
-      // Aynı slot'taki exam'ları da kontrol et (aynı slot'a birden fazla parça bırakılabilir)
-      const sameSlotExams = courseExams.filter((exam) => exam.slot.id === slotId);
-      const existingSessionId = sameSlotExams[0]?.sessionId ?? courseExams[0]?.sessionId ?? null;
-
-      // Güncel allocated total'i hesapla (tüm slot'lardaki exam'lar dahil)
-      const allocatedTotal = courseExams.reduce(
-        (sum, exam) => sum + (exam.allocatedCount ?? 0),
-        0
-      );
-      const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
-      if (totalStudents > 0 && remaining <= 0) {
-        setError("Ders zaten yerlestirilmis");
-        return;
-      }
-
-      if (totalStudents > 0 && room.capacity < remaining) {
-        // Manuel yerleştirme: Sadece bu dersliğe sığan kadar öğrenci yerleştir
-        const maxAllocation = Math.floor(room.capacity * 0.9);
-        const allocatedCount = Math.min(remaining, maxAllocation);
-        
-        if (allocatedCount <= 0) {
-          setError("Derslik kapasitesi yetersiz");
-          return;
-        }
-        
-        try {
-          const response = await apiService.createExam({
-            courseId,
-            slotId,
-            roomId,
-            allocatedCount,
-            sessionId: existingSessionId ?? undefined,
-          });
-          if (response.warning) {
-            setError(response.warning);
-            alert(response.warning);
-          }
-          // Veritabanından güncel exam verilerini çek ve state'i güncelle
-          const freshExamData = await apiService.listExams();
-          setExams(freshExamData);
-          return;
-        } catch (err) {
-          const errorMessage = (err as Error).message;
-          if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-            setToast(errorMessage);
-            return;
-          } else {
-            setError(errorMessage);
-            return;
-          }
-        }
-      }
-      
-      // Tek derslik yeterli olduğunda, kalan tüm öğrencileri yerleştir
-      // (Son derslikte %90 kuralı uygulanmaz, tüm kalan öğrenciler yerleştirilir)
-      let allocatedCount: number | undefined;
-      if (totalStudents > 0) {
-        // Kalan tüm öğrencileri yerleştir (kapasite kontrolü backend'de yapılır)
-        allocatedCount = remaining;
-      }
-      
-      try {
-        const response = await apiService.createExam({
-          courseId,
-          slotId,
-          roomId,
-          allocatedCount,
-          sessionId: existingSessionId ?? undefined,
-        });
-        if (response.warning) {
-          setError(response.warning);
-          alert(response.warning);
-        }
-        // Veritabanından güncel exam verilerini çek ve state'i güncelle
-        const freshExamData = await apiService.listExams();
-        setExams(freshExamData);
-      } catch (err) {
-        const errorMessage = (err as Error).message;
-        if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-          setToast(errorMessage);
-          return;
-        } else {
-          setError(errorMessage);
-          return;
-        }
-      }
-    } catch (err) {
-      const errorMessage = (err as Error).message;
-      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-        setToast(errorMessage);
-      } else {
-        setError(errorMessage);
-      }
-    }
-  };
 
   const handleAutoAllocate = async (courseId: string) => {
     setCourseContextMenu(null);
@@ -623,155 +391,6 @@ export const SchedulePage = () => {
       });
   };
 
-  const handleDropExam = async (examId: string, slotId: string, roomId: string) => {
-    const exam = exams.find((item) => item.id === examId);
-    if (!exam) {
-      return;
-    }
-    setError(null);
-    
-    // Eğer exam aynı slot'a taşınıyorsa sadece derslik değişiyor demektir
-    const isSameSlot = exam.slot.id === slotId;
-    
-    // Eğer farklı slot'a taşınıyorsa, aynı dersin diğer exam'larını kontrol et
-    if (!isSameSlot) {
-      const courseExams = exams.filter((e) => e.course.id === exam.course.id);
-      const otherSlotExams = courseExams.filter((e) => e.slot.id !== exam.slot.id);
-      
-      // Eğer aynı dersin başka slot'larda exam'ları varsa, onları da taşı veya sil
-      if (otherSlotExams.length > 0) {
-        // Tüm exam'ları yeni slot'a taşı
-        // Önce mevcut exam'ları sil
-        for (const otherExam of courseExams) {
-          try {
-            await apiService.deleteExam(otherExam.id, "group");
-          } catch (err) {
-            console.error("Mevcut exam silinirken hata:", err);
-          }
-        }
-        // Verileri yeniden yükle
-        await loadData();
-        
-        // Şimdi yeni slot'a tüm öğrencileri yerleştir
-        const totalStudents = exam.course.examSetting?.studentCount ?? 0;
-        const course = exam.course;
-        const room = rooms.find((r) => r.id === roomId);
-        
-        if (totalStudents > 0 && room) {
-          // Yeni slot'a yerleştir (handleDropCourse mantığını buraya kopyala)
-          const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
-          if (requiredRoomType && room.roomType !== requiredRoomType) {
-            setToast("Bu ders icin gerekli derslik turu uygun degil");
-            return;
-          }
-          
-          // %90 kapasite kuralını uygula
-          const maxAllocation = Math.floor(room.capacity * 0.9);
-          const allocatedCount = Math.min(totalStudents, maxAllocation);
-          
-          try {
-            const response = await apiService.createExam({
-              courseId: course.id,
-              slotId,
-              roomId,
-              allocatedCount,
-            });
-            if (response.warning) {
-              setError(response.warning);
-              alert(response.warning);
-            }
-            // Veritabanından güncel exam verilerini çek ve state'i güncelle
-            const freshExamData = await apiService.listExams();
-            setExams(freshExamData);
-            return;
-          } catch (err) {
-            const errorMessage = (err as Error).message;
-            if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-              setToast(errorMessage);
-            } else {
-              setError(errorMessage);
-            }
-            return;
-          }
-        }
-      }
-    }
-    
-    try {
-      const response = await apiService.updateExam(examId, {
-        courseId: exam.course.id,
-        slotId,
-        roomId,
-        allocatedCount: exam.allocatedCount,
-      });
-      if (response.warning) {
-        setError(response.warning);
-        alert(response.warning);
-      }
-      // Veritabanından güncel exam verilerini çek ve state'i güncelle
-      const freshExamData = await apiService.listExams();
-      setExams(freshExamData);
-    } catch (err) {
-      const errorMessage = (err as Error).message;
-      if (errorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-        setToast(errorMessage);
-      } else if (errorMessage.includes("Ders farkli bir zaman dilimine atanmis")) {
-        // Bu durumda mevcut exam'ları silip yeni slot'a taşı
-        const courseExams = exams.filter((e) => e.course.id === exam.course.id);
-        for (const existingExam of courseExams) {
-          try {
-            await apiService.deleteExam(existingExam.id, "group");
-          } catch (deleteErr) {
-            console.error("Mevcut exam silinirken hata:", deleteErr);
-          }
-        }
-        // Veritabanından güncel exam verilerini çek ve state'i güncelle
-        const freshExamDataAfterDelete = await apiService.listExams();
-        setExams(freshExamDataAfterDelete);
-        
-        // Yeni slot'a yerleştir
-        const totalStudents = exam.course.examSetting?.studentCount ?? 0;
-        const course = exam.course;
-        const room = rooms.find((r) => r.id === roomId);
-        
-        if (totalStudents > 0 && room) {
-          const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
-          if (requiredRoomType && room.roomType !== requiredRoomType) {
-            setToast("Bu ders icin gerekli derslik turu uygun degil");
-            return;
-          }
-          
-          const maxAllocation = Math.floor(room.capacity * 0.9);
-          const allocatedCount = Math.min(totalStudents, maxAllocation);
-          
-          try {
-            const response = await apiService.createExam({
-              courseId: course.id,
-              slotId,
-              roomId,
-              allocatedCount,
-            });
-            if (response.warning) {
-              setError(response.warning);
-              alert(response.warning);
-            }
-            // Veritabanından güncel exam verilerini çek ve state'i güncelle
-            const freshExamData = await apiService.listExams();
-            setExams(freshExamData);
-          } catch (createErr) {
-            const createErrorMessage = (createErr as Error).message;
-            if (createErrorMessage.includes("Bu ders icin gerekli derslik turu uygun degil")) {
-              setToast(createErrorMessage);
-            } else {
-              setError(createErrorMessage);
-            }
-          }
-        }
-      } else {
-        setError(errorMessage);
-      }
-    }
-  };
 
   const removeExamFromSchedule = async (examId: string) => {
     setDeleteDialog({ examId });
@@ -793,72 +412,6 @@ export const SchedulePage = () => {
     }
   };
 
-  const handleDragStart = (event: DragStartEvent) => {
-    console.log("Drag başladı:", { activeId: event.active.id, activeData: event.active.data.current });
-  };
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over) {
-      console.log("Drag iptal edildi: over yok");
-      return;
-    }
-
-    const overId = String(over.id);
-    const activeId = String(active.id);
-    console.log("Drag end:", { activeId, overId, activeData: active.data.current });
-
-    if (overId === "unscheduled-drop") {
-      const data = active.data.current as { type: string; examId?: string };
-      if (data.type === "exam" && data.examId) {
-        removeExamFromSchedule(data.examId);
-      }
-      return;
-    }
-
-    // cell:slotId:roomId formatını parse et
-    if (!overId.startsWith("cell:")) {
-      console.warn("Beklenmeyen over.id formatı:", overId);
-      return;
-    }
-
-    const parts = overId.split(":");
-    if (parts.length !== 3) {
-      console.warn("Hatalı cell ID formatı:", overId);
-      return;
-    }
-
-    const [, slotId, roomId] = parts;
-    if (!slotId || !roomId) {
-      console.warn("Eksik slotId veya roomId:", { slotId, roomId });
-      return;
-    }
-
-    const data = active.data.current as { type: string; courseId?: string; examId?: string };
-    if (data.type === "course" && data.courseId) {
-      console.log("Ders bırakılıyor:", { courseId: data.courseId, slotId, roomId });
-      handleDropCourse(data.courseId, slotId, roomId);
-    } else if (data.type === "exam" && data.examId) {
-      console.log("Sınav taşınıyor:", { examId: data.examId, slotId, roomId });
-      handleDropExam(data.examId, slotId, roomId);
-    } else {
-      console.warn("Bilinmeyen drag tipi veya eksik ID:", data);
-    }
-  };
-
-  const { setNodeRef: setUnscheduledRef, isOver: isOverUnscheduled } = useDroppable({
-    id: "unscheduled-drop",
-  });
-
-  // Touch ve pointer desteği için sensors
-  // Distance: 5px - daha hassas drag başlatma
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 5,
-      },
-    })
-  );
 
   const handleExamContextMenu = (
     event: React.MouseEvent<HTMLDivElement>,
@@ -1095,80 +648,75 @@ export const SchedulePage = () => {
 
   return (
     <div className="page">
-      <h2>Sınav Programı (Sürükle - Bırak)</h2>
+      <h2>Sınav Programı</h2>
 
       {toast && <div className="toast">{toast}</div>}
       {error && <div className="error">{error}</div>}
 
-      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-        <div className="schedule-layout">
-          <aside className="schedule-sidebar card">
-            <h3>Atanmayan Dersler</h3>
-            <label>
-              Bölüm
-              <select
-                value={selectedDepartmentId}
-                onChange={(event) => setSelectedDepartmentId(event.target.value)}
-              >
-                <option value="">Tüm Bölümler</option>
-                {sortedDepartments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Dönem
-              <select
-                value={selectedTerm}
-                onChange={(event) => setSelectedTerm(event.target.value)}
-              >
-                <option value="">Tüm Dönemler</option>
-                {Array.from({ length: 8 }, (_, index) => index + 1).map((term) => (
-                  <option key={term} value={term}>
-                    {term}
-                  </option>
-                ))}
-              </select>
-            </label>
-              <div
-              className={`card-list ${isOverUnscheduled ? "drop-over" : ""}`}
-              ref={setUnscheduledRef}
+      <div className="schedule-layout">
+        <aside className="schedule-sidebar card">
+          <h3>Atanmayan Dersler</h3>
+          <label>
+            Bölüm
+            <select
+              value={selectedDepartmentId}
+              onChange={(event) => setSelectedDepartmentId(event.target.value)}
             >
-              {unscheduledCourses.courses.map((course) => {
-                const instructorName = course.instructor
-                  ? `${course.instructor.firstName} ${course.instructor.lastName}`
-                  : "Akademisyen yok";
-                
-                // Kalan öğrenci sayısını hesapla (unscheduledCourses içindeki allocatedByCourse'u kullan)
-                const totalStudents = course.examSetting?.studentCount ?? 0;
-                const allocatedTotal = unscheduledCourses.allocatedByCourse[course.id] ?? 0;
-                const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
-                
-                const extra =
-                  course.examSetting && course.examSetting.studentCount !== null
-                    ? ` | ${remaining > 0 ? `${remaining}/${totalStudents}` : totalStudents} öğrenci, ${course.examSetting.durationMinutes} dk`
-                    : "";
-                return (
-                  <div key={course.id}>
-                    <DraggableCard
-                      id={`course:${course.id}`}
-                      label={`${course.departmentShortCode}-${course.courseCode} - ${course.name} | ${instructorName}${extra}`}
-                      data={{ type: "course", courseId: course.id }}
-                      isSelected={selectedCourseId === course.id}
-                      onClick={() => {
-                        setSelectedCourseId(course.id);
-                        setSelectedExamId(null);
-                      }}
-                      onContextMenu={(e) => handleCourseContextMenu(e, course.id)}
-                    />
-                  </div>
-                );
-              })}
-              {unscheduledCourses.courses.length === 0 && <p>Tum dersler yerlesmis.</p>}
-            </div>
-          </aside>
+              <option value="">Tüm Bölümler</option>
+              {sortedDepartments.map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Dönem
+            <select
+              value={selectedTerm}
+              onChange={(event) => setSelectedTerm(event.target.value)}
+            >
+              <option value="">Tüm Dönemler</option>
+              {Array.from({ length: 8 }, (_, index) => index + 1).map((term) => (
+                <option key={term} value={term}>
+                  {term}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="card-list">
+            {unscheduledCourses.courses.map((course) => {
+              const instructorName = course.instructor
+                ? `${course.instructor.firstName} ${course.instructor.lastName}`
+                : "Akademisyen yok";
+              
+              // Kalan öğrenci sayısını hesapla (unscheduledCourses içindeki allocatedByCourse'u kullan)
+              const totalStudents = course.examSetting?.studentCount ?? 0;
+              const allocatedTotal = unscheduledCourses.allocatedByCourse[course.id] ?? 0;
+              const remaining = totalStudents > 0 ? totalStudents - allocatedTotal : totalStudents;
+              
+              const extra =
+                course.examSetting && course.examSetting.studentCount !== null
+                  ? ` | ${remaining > 0 ? `${remaining}/${totalStudents}` : totalStudents} öğrenci, ${course.examSetting.durationMinutes} dk`
+                  : "";
+              return (
+                <div
+                  key={course.id}
+                  className={`card ${selectedCourseId === course.id ? "selected" : ""}`}
+                  onClick={() => {
+                    setSelectedCourseId(course.id);
+                    setSelectedExamId(null);
+                  }}
+                  onContextMenu={(e) => handleCourseContextMenu(e, course.id)}
+                  style={{ cursor: "pointer", marginBottom: "8px" }}
+                >
+                  {`${course.departmentShortCode}-${course.courseCode} - ${course.name} | ${instructorName}${extra}`}
+                </div>
+              );
+            })}
+            {unscheduledCourses.courses.length === 0 && <p>Tum dersler yerlesmis.</p>}
+          </div>
+        </aside>
 
           <div className="schedule-main">
             <div className="card form">
@@ -1494,7 +1042,7 @@ export const SchedulePage = () => {
             </div>
           );
         })()}
-      </DndContext>
+      </div>
     </div>
   );
 };
