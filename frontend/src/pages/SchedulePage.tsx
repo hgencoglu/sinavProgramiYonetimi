@@ -28,10 +28,6 @@ export const SchedulePage = () => {
     y: number;
   } | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ examId: string } | null>(null);
-  const [moveDialog, setMoveDialog] = useState<{
-    examId: string;
-    roomId: string;
-  } | null>(null);
   const [moveSlotDialog, setMoveSlotDialog] = useState<{
     examId: string;
     slotId: string;
@@ -46,6 +42,10 @@ export const SchedulePage = () => {
   const [allocationResult, setAllocationResult] = useState<{
     courseName: string;
     allocations: { roomName: string; allocatedCount: number }[];
+  } | null>(null);
+  const [autoAllocateDialog, setAutoAllocateDialog] = useState<{
+    courseId: string;
+    selectedRoomIds: string[];
   } | null>(null);
 
   const loadData = async () => {
@@ -186,7 +186,7 @@ export const SchedulePage = () => {
 
 
 
-  const handleAutoAllocate = async (courseId: string) => {
+  const handleAutoAllocate = (courseId: string) => {
     setCourseContextMenu(null);
     setError(null);
     
@@ -212,18 +212,47 @@ export const SchedulePage = () => {
       return;
     }
 
+    // Dialog'u aç
+    setAutoAllocateDialog({
+      courseId,
+      selectedRoomIds: [],
+    });
+  };
+
+  const executeAutoAllocate = async () => {
+    if (!autoAllocateDialog || autoAllocateDialog.selectedRoomIds.length === 0) {
+      setError("En az bir derslik secmelisiniz");
+      return;
+    }
+
+    setError(null);
+    
+    const course = courses.find((item) => item.id === autoAllocateDialog.courseId);
+    if (!course) {
+      setAutoAllocateDialog(null);
+      return;
+    }
+
+    const totalStudents = course.examSetting?.studentCount ?? 0;
+    const courseExams = exams.filter((exam) => exam.course.id === course.id);
+    const allocatedTotal = courseExams.reduce(
+      (sum, exam) => sum + (exam.allocatedCount ?? 0),
+      0
+    );
+    const remaining = totalStudents - allocatedTotal;
+
     const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
     
     // Kursun bölüm ID'lerini al
     const courseDepartmentIds = course.departments?.map((dept) => dept.id) ?? [];
     
-    // Tüm uygun slotları ve derslikleri bul
+    // Tüm uygun slotları bul
     const availableSlots = slots.filter((slot) => {
       // Aynı bölüm ve dönemde aynı gün başka sınav var mı kontrol et
       if (courseDepartmentIds.length > 0) {
         const hasSameDayConflict = exams.some((exam) => {
           // Kendi dersinin exam'larını hariç tut
-          if (exam.course.id === courseId) return false;
+          if (exam.course.id === course.id) return false;
           
           // Aynı gün mü?
           if (exam.slot.dayOfWeek !== slot.dayOfWeek) return false;
@@ -244,8 +273,11 @@ export const SchedulePage = () => {
         if (hasSameDayConflict) return false;
       }
       
-      // Bu slot için uygun derslik var mı kontrol et
-      return rooms.some((room) => {
+      // Seçilen dersliklerden en az biri bu slot için uygun mu?
+      return autoAllocateDialog.selectedRoomIds.some((roomId) => {
+        const room = rooms.find((r) => r.id === roomId);
+        if (!room) return false;
+        
         const occupied = exams.some(
           (exam) => exam.slot.id === slot.id && exam.room.id === room.id
         );
@@ -256,31 +288,34 @@ export const SchedulePage = () => {
     });
 
     if (availableSlots.length === 0) {
-      setError("Uygun zaman dilimi bulunamadi");
+      setError("Seçilen derslikler için uygun zaman dilimi bulunamadi");
       return;
     }
 
-    // İlk uygun slot ve derslikleri kullan
+    // İlk uygun slot'u kullan
     const selectedSlot = availableSlots[0];
-    const availableRooms = rooms.filter((candidate) => {
-      const occupied = exams.some(
-        (exam) => exam.slot.id === selectedSlot.id && exam.room.id === candidate.id
-      );
-      if (occupied) return false;
-      if (requiredRoomType && candidate.roomType !== requiredRoomType) return false;
-      return true;
-    });
+    
+    // Seçilen derslikleri filtrele ve sırala
+    const selectedRooms = autoAllocateDialog.selectedRoomIds
+      .map((roomId) => rooms.find((r) => r.id === roomId))
+      .filter((room): room is Room => {
+        if (!room) return false;
+        const occupied = exams.some(
+          (exam) => exam.slot.id === selectedSlot.id && exam.room.id === room.id
+        );
+        if (occupied) return false;
+        if (requiredRoomType && room.roomType !== requiredRoomType) return false;
+        return true;
+      })
+      .sort((a, b) => a.capacity - b.capacity);
 
-    if (availableRooms.length === 0) {
-      setError("Uygun derslik bulunamadi");
+    if (selectedRooms.length === 0) {
+      setError("Seçilen derslikler bu slot için uygun degil");
       return;
     }
-
-    // Küçükten büyüğe sırala (kapasiteye göre)
-    const sortedRooms = [...availableRooms].sort((a, b) => a.capacity - b.capacity);
 
     // Her derslik için %90 kapasite hesapla
-    const roomAllocations = sortedRooms.map((r) => ({
+    const roomAllocations = selectedRooms.map((r) => ({
       room: r,
       maxAllocation: Math.floor(r.capacity * 0.9),
     }));
@@ -292,7 +327,7 @@ export const SchedulePage = () => {
     );
 
     if (totalMaxCapacity < remaining) {
-      setError("Yeterli derslik kapasitesi bulunamadi");
+      setError("Seçilen dersliklerin kapasitesi yetersiz");
       return;
     }
 
@@ -331,7 +366,7 @@ export const SchedulePage = () => {
     for (const allocation of allocations) {
       try {
         const response = await apiService.createExam({
-          courseId,
+          courseId: course.id,
           slotId: selectedSlot.id,
           roomId: allocation.roomId,
           allocatedCount: allocation.allocatedCount,
@@ -356,6 +391,7 @@ export const SchedulePage = () => {
         // Veritabanından güncel exam verilerini çek ve state'i güncelle
         const freshExamDataAfterError = await apiService.listExams();
         setExams(freshExamDataAfterError);
+        setAutoAllocateDialog(null);
         setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
         return;
       }
@@ -364,6 +400,7 @@ export const SchedulePage = () => {
     // Veritabanından güncel exam verilerini çek ve state'i güncelle
     const freshExamData = await apiService.listExams();
     setExams(freshExamData);
+    setAutoAllocateDialog(null);
     
     if (errors.length > 0) {
       setError(errors.slice(0, 3).join(" | "));
@@ -426,27 +463,6 @@ export const SchedulePage = () => {
     setSelectedExamId(examId);
     setSelectedCourseId(null);
     setContextMenu({ examId, x: event.clientX, y: event.clientY });
-  };
-
-  const getAvailableRoomsForExam = (exam: Exam) => {
-    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
-    const available = rooms.filter((room) => {
-      if (requiredRoomType && room.roomType !== requiredRoomType) {
-        return false;
-      }
-      if (room.id === exam.room.id) {
-        return true;
-      }
-      const occupied = exams.some(
-        (item) => item.slot.id === exam.slot.id && item.room.id === room.id
-      );
-      if (occupied) {
-        return false;
-      }
-      return room.capacity >= exam.allocatedCount;
-    });
-
-    return available.sort((a, b) => a.name.localeCompare(b.name, "tr"));
   };
 
   const getAvailableSlotsForExam = (exam: Exam, allowDifferentDay: boolean = false) => {
@@ -761,98 +777,6 @@ export const SchedulePage = () => {
     }
   };
 
-  const handleMoveExam = async () => {
-    if (!moveDialog) {
-      return;
-    }
-    const exam = exams.find((item) => item.id === moveDialog.examId);
-    if (!exam) {
-      setMoveDialog(null);
-      return;
-    }
-    setError(null);
-    
-    // Aynı slot ve aynı dersin tüm exam'larını bul (tüm dersliklerdeki)
-    const relatedExams = exams.filter(
-      (e) => e.course.id === exam.course.id && e.slot.id === exam.slot.id
-    );
-    
-    // Yeni dersliği bul
-    const targetRoom = rooms.find((r) => r.id === moveDialog.roomId);
-    if (!targetRoom) {
-      setError("Derslik bulunamadi");
-      setMoveDialog(null);
-      return;
-    }
-    
-    // Toplam öğrenci sayısını hesapla
-    const totalStudents = relatedExams.reduce(
-      (sum, e) => sum + (e.allocatedCount ?? 0),
-      0
-    );
-    
-    // Derslik kapasitesini kontrol et
-    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
-    if (requiredRoomType && targetRoom.roomType !== requiredRoomType) {
-      setToast("Bu ders icin gerekli derslik turu uygun degil");
-      setMoveDialog(null);
-      return;
-    }
-    
-    if (targetRoom.capacity < totalStudents) {
-      setError("Derslik kapasitesi yetersiz");
-      setMoveDialog(null);
-      return;
-    }
-    
-    // Tüm exam'ları sil
-    for (const existingExam of relatedExams) {
-      try {
-        await apiService.deleteExam(existingExam.id, "room");
-      } catch (err) {
-        console.error("Mevcut exam silinirken hata:", err);
-      }
-    }
-    
-    // Veritabanından güncel exam verilerini çek
-    const freshExamDataAfterDelete = await apiService.listExams();
-    setExams(freshExamDataAfterDelete);
-    
-    // Yeni dersliğe tüm öğrencileri yerleştir
-    const errors: string[] = [];
-    let sessionId: string | null = relatedExams[0]?.sessionId ?? null;
-    
-    try {
-      const response = await apiService.createExam({
-        courseId: exam.course.id,
-        slotId: exam.slot.id,
-        roomId: moveDialog.roomId,
-        allocatedCount: totalStudents,
-        sessionId: sessionId ?? undefined,
-      });
-      if (response.warning) {
-        errors.push(response.warning);
-      }
-    } catch (err) {
-      const errorMessage = (err as Error).message;
-      errors.push(errorMessage);
-    }
-    
-    // Veritabanından güncel exam verilerini çek ve state'i güncelle
-    const freshExamData = await apiService.listExams();
-    setExams(freshExamData);
-    setMoveDialog(null);
-    
-    if (errors.length > 0) {
-      const uniqueErrors = Array.from(new Set(errors));
-      if (uniqueErrors.some((e) => e.includes("Bu ders icin gerekli derslik turu uygun degil"))) {
-        setToast(uniqueErrors.find((e) => e.includes("Bu ders icin gerekli derslik turu uygun degil")) || "");
-      } else {
-        setError(uniqueErrors.slice(0, 3).join(" | "));
-      }
-    }
-  };
-
   const handleDropExam = async (examId: string, slotId: string, roomId: string) => {
     const exam = exams.find((item) => item.id === examId);
     if (!exam) {
@@ -1096,15 +1020,6 @@ export const SchedulePage = () => {
             <button
               type="button"
               onClick={() => {
-                setMoveDialog({ examId: contextMenu.examId, roomId: "" });
-                setContextMenu(null);
-              }}
-            >
-              Başka Dersliğe Taşı
-            </button>
-            <button
-              type="button"
-              onClick={() => {
                 setMoveSlotDialog({ examId: contextMenu.examId, slotId: "" });
                 setContextMenu(null);
               }}
@@ -1204,53 +1119,6 @@ export const SchedulePage = () => {
             </div>
           </div>
         )}
-
-        {moveDialog && (() => {
-          const exam = exams.find((item) => item.id === moveDialog.examId);
-          if (!exam) {
-            return null;
-          }
-          const availableRooms = getAvailableRoomsForExam(exam);
-          return (
-            <div className="modal-backdrop">
-              <div className="modal card">
-                <h3>Derslik Seç</h3>
-                <p className="muted">
-                  Aynı gün ve saatte boş ve kapasitesi uygun derslikler listelenir.
-                </p>
-                <select
-                  value={moveDialog.roomId}
-                  onChange={(event) =>
-                    setMoveDialog({ ...moveDialog, roomId: event.target.value })
-                  }
-                >
-                  <option value="">Derslik seçiniz</option>
-                  {availableRooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.name} ({room.capacity}) - {room.roomType}
-                    </option>
-                  ))}
-                </select>
-                <div className="actions">
-                  <button
-                    type="button"
-                    disabled={!moveDialog.roomId}
-                    onClick={handleMoveExam}
-                  >
-                    Taşı
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setMoveDialog(null)}
-                  >
-                    Vazgeç
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
 
         {moveSlotDialog && (() => {
           const exam = exams.find((item) => item.id === moveSlotDialog.examId);
@@ -1423,6 +1291,158 @@ export const SchedulePage = () => {
                     onClick={() => setShowRoomsDialog(null)}
                   >
                     Kapat
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {autoAllocateDialog && (() => {
+          const course = courses.find((item) => item.id === autoAllocateDialog.courseId);
+          if (!course) {
+            return null;
+          }
+
+          const requiredRoomType = course.examSetting?.requiredRoomType ?? null;
+          
+          // Kursun bölüm ID'lerini al
+          const courseDepartmentIds = course.departments?.map((dept) => dept.id) ?? [];
+          
+          // Tüm uygun slotları bul
+          const availableSlots = slots.filter((slot) => {
+            // Aynı bölüm ve dönemde aynı gün başka sınav var mı kontrol et
+            if (courseDepartmentIds.length > 0) {
+              const hasSameDayConflict = exams.some((exam) => {
+                // Kendi dersinin exam'larını hariç tut
+                if (exam.course.id === course.id) return false;
+                
+                // Aynı gün mü?
+                if (exam.slot.dayOfWeek !== slot.dayOfWeek) return false;
+                
+                // Aynı dönem mi?
+                if (exam.course.term !== course.term) return false;
+                
+                // Aynı bölümlerden biri mi?
+                const examDepartmentIds = exam.course.departments?.map((dept) => dept.id) ?? [];
+                const hasCommonDepartment = courseDepartmentIds.some((deptId) =>
+                  examDepartmentIds.includes(deptId)
+                );
+                
+                return hasCommonDepartment;
+              });
+              
+              // Eğer aynı gün başka sınav varsa, bu slot'u atla
+              if (hasSameDayConflict) return false;
+            }
+            
+            // Bu slot için uygun derslik var mı kontrol et
+            return rooms.some((room) => {
+              const occupied = exams.some(
+                (exam) => exam.slot.id === slot.id && exam.room.id === room.id
+              );
+              if (occupied) return false;
+              if (requiredRoomType && room.roomType !== requiredRoomType) return false;
+              return true;
+            });
+          });
+
+          // İlk uygun slot'u kullan (eğer varsa)
+          const selectedSlot = availableSlots.length > 0 ? availableSlots[0] : null;
+          
+          // Uygun derslikleri bul
+          const availableRooms = selectedSlot
+            ? rooms.filter((room) => {
+                const occupied = exams.some(
+                  (exam) => exam.slot.id === selectedSlot.id && exam.room.id === room.id
+                );
+                if (occupied) return false;
+                if (requiredRoomType && room.roomType !== requiredRoomType) return false;
+                return true;
+              })
+            : [];
+
+          const toggleRoomSelection = (roomId: string) => {
+            setAutoAllocateDialog((prev) => {
+              if (!prev) return null;
+              const isSelected = prev.selectedRoomIds.includes(roomId);
+              return {
+                ...prev,
+                selectedRoomIds: isSelected
+                  ? prev.selectedRoomIds.filter((id) => id !== roomId)
+                  : [...prev.selectedRoomIds, roomId],
+              };
+            });
+          };
+
+          return (
+            <div className="modal-backdrop">
+              <div className="modal card" style={{ maxWidth: "600px" }}>
+                <h3>Otomatik Yerleştirme - Derslik Seçimi</h3>
+                <p className="muted">
+                  <strong>{course.departmentShortCode}-{course.courseCode} - {course.name}</strong> dersini yerleştirmek için derslik seçin:
+                </p>
+                
+                {availableRooms.length === 0 ? (
+                  <p style={{ color: "#ef4444", margin: "16px 0" }}>
+                    Uygun derslik bulunamadı.
+                  </p>
+                ) : (
+                  <div style={{ margin: "16px 0", maxHeight: "400px", overflowY: "auto" }}>
+                    {availableRooms
+                      .sort((a, b) => a.capacity - b.capacity)
+                      .map((room) => {
+                        const isSelected = autoAllocateDialog.selectedRoomIds.includes(room.id);
+                        const maxAllocation = Math.floor(room.capacity * 0.9);
+                        return (
+                          <label
+                            key={room.id}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              padding: "12px",
+                              marginBottom: "8px",
+                              border: isSelected ? "2px solid #3b82f6" : "1px solid #e2e8f0",
+                              borderRadius: "8px",
+                              cursor: "pointer",
+                              backgroundColor: isSelected ? "#eff6ff" : "#fff",
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleRoomSelection(room.id)}
+                              style={{ marginRight: "12px", width: "18px", height: "18px" }}
+                            />
+                            <div style={{ flex: 1 }}>
+                              <div style={{ fontWeight: "600" }}>
+                                {room.name} ({room.roomType})
+                              </div>
+                              <div style={{ fontSize: "14px", color: "#64748b", marginTop: "4px" }}>
+                                Kapasite: {room.capacity} | Maksimum yerleştirme: {maxAllocation} öğrenci
+                              </div>
+                            </div>
+                          </label>
+                        );
+                      })}
+                  </div>
+                )}
+
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setAutoAllocateDialog(null)}
+                  >
+                    İptal
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={executeAutoAllocate}
+                    disabled={autoAllocateDialog.selectedRoomIds.length === 0 || availableRooms.length === 0}
+                  >
+                    Yerleştir
                   </button>
                 </div>
               </div>

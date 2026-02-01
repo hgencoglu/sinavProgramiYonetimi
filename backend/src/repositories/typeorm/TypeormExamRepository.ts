@@ -171,13 +171,7 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("SLOT_DURATION_EXCEEDED");
     }
 
-    const allowedSlots = new Set([input.slotId]);
-    if (nextSlot) {
-      allowedSlots.add(nextSlot.id);
-    }
-    if (existingSlot && !allowedSlots.has(existingSlot.slotId)) {
-      throw new Error("COURSE_SLOT_CONFLICT");
-    }
+    // Derslik içinde gün ve slot kontrolü yapılmıyor - aynı derslik içinde farklı gün ve slot'lara taşıma yapılabilir
 
     const departmentIds = (course.departments ?? []).map((dept: { id: string }) => dept.id);
     const termSlotConflict = await this.hasTermSlotConflict(
@@ -342,13 +336,7 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("SLOT_DURATION_EXCEEDED");
     }
 
-    const allowedSlots = new Set([baseSlot.id]);
-    if (nextSlot) {
-      allowedSlots.add(nextSlot.id);
-    }
-    if (existingSlot && !allowedSlots.has(existingSlot.slotId)) {
-      throw new Error("COURSE_SLOT_CONFLICT");
-    }
+    // Derslik içinde gün ve slot kontrolü yapılmıyor - aynı derslik içinde farklı gün ve slot'lara taşıma yapılabilir
 
     const departmentIds = (course.departments ?? []).map((dept: { id: string }) => dept.id);
     const termSlotConflict = await this.hasTermSlotConflict(
