@@ -157,8 +157,7 @@ export const SchedulePage = () => {
       return allocated === 0;
     });
     
-    // allocatedByCourse'u döndür ki map içinde kullanabilelim
-    return { courses: filtered, allocatedByCourse };
+    // Bölüm ve dönem filtrelemesi
     const departmentAndTermFiltered = filtered.filter((course) => {
       if (
         selectedDepartmentId &&
@@ -172,11 +171,13 @@ export const SchedulePage = () => {
       return true;
     });
 
+    // Sıralama
     const sorted = [...departmentAndTermFiltered].sort((a, b) => {
       const codeA = `${a.departmentShortCode}-${a.courseCode}`;
       const codeB = `${b.departmentShortCode}-${b.courseCode}`;
       return codeA.localeCompare(codeB, "tr", { numeric: true, sensitivity: "base" });
     });
+    
     return { courses: sorted, allocatedByCourse };
   }, [courses, exams, selectedDepartmentId, selectedTerm]);
 
@@ -197,6 +198,7 @@ export const SchedulePage = () => {
         return;
       }
 
+      // Güncel exam verilerini kullan (aynı slot'a birden fazla parça bırakılabilir)
       let courseExams = exams.filter((exam) => exam.course.id === courseId);
       const existingSlot = courseExams[0]?.slot.id;
       
@@ -303,9 +305,17 @@ export const SchedulePage = () => {
         }
       }
 
+      // Aynı slot'a aynı dersin birden fazla parçası bırakılabilir
+      // Bu durumda, güncel exam verilerini kullanmak için API'den tekrar çek
+      const freshExamData = await apiService.listExams();
+      courseExams = freshExamData.filter((exam) => exam.course.id === courseId);
+      
       // Aynı dersin daha önce yerleştirilmiş parçalarından sessionId'yi al
-      const existingSessionId = courseExams[0]?.sessionId ?? null;
+      // Aynı slot'taki exam'ları da kontrol et (aynı slot'a birden fazla parça bırakılabilir)
+      const sameSlotExams = courseExams.filter((exam) => exam.slot.id === slotId);
+      const existingSessionId = sameSlotExams[0]?.sessionId ?? courseExams[0]?.sessionId ?? null;
 
+      // Güncel allocated total'i hesapla (tüm slot'lardaki exam'lar dahil)
       const allocatedTotal = courseExams.reduce(
         (sum, exam) => sum + (exam.allocatedCount ?? 0),
         0
