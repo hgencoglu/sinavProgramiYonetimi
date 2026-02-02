@@ -346,10 +346,15 @@ export const SchedulePage = () => {
 
       if (isLastRoom) {
         if (left <= 0) break;
-        allocations.push({
-          roomId: candidateRoom.id,
-          allocatedCount: left,
-        });
+        // Son dersliğe de kapasite kontrolü yap - kapasitesini aşmamalı
+        const finalAllocation = Math.min(left, candidateRoom.capacity);
+        if (finalAllocation > 0) {
+          allocations.push({
+            roomId: candidateRoom.id,
+            allocatedCount: finalAllocation,
+          });
+          left -= finalAllocation;
+        }
         break;
       }
 
@@ -361,6 +366,14 @@ export const SchedulePage = () => {
         });
         left -= allocated;
       }
+    }
+    
+    // Eğer hala öğrenci kaldıysa, seçilen dersliklerin toplam kapasitesi yetersiz demektir
+    if (left > 0) {
+      setError(`Seçilen dersliklerin toplam kapasitesi yetersiz. ${left} öğrenci yerleştirilemedi.`);
+      setAutoAllocateDialog(null);
+      setIsLoading(false);
+      return;
     }
 
     // Tüm yerleştirmeleri yap
