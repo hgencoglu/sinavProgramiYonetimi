@@ -194,9 +194,6 @@ export class TypeormExamRepository implements IExamRepository {
     }
 
     // Kapasite kontrolü kaldırıldı - otomatik yerleştirmede öğrenciler birden fazla dersliğe bölünebilir
-    // if (allocatedCount > room.capacity) {
-    //   throw new Error("CAPACITY_EXCEEDED");
-    // }
 
     if (studentCount > 0) {
       const totalAllocated = await this.getAllocatedTotal(
@@ -372,9 +369,6 @@ export class TypeormExamRepository implements IExamRepository {
     }
 
     // Kapasite kontrolü kaldırıldı - otomatik yerleştirmede öğrenciler birden fazla dersliğe bölünebilir
-    // if (allocatedCount > room.capacity) {
-    //   throw new Error("CAPACITY_EXCEEDED");
-    // }
 
     if (studentCount > 0) {
       const totalAllocated = await this.getAllocatedTotal(
