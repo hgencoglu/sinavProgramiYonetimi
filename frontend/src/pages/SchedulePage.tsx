@@ -37,6 +37,10 @@ export const SchedulePage = () => {
     examId: string;
     slotId: string;
   } | null>(null);
+  const [moveRoomDialog, setMoveRoomDialog] = useState<{
+    examId: string;
+    roomId: string;
+  } | null>(null);
   const [showRoomsDialog, setShowRoomsDialog] = useState<{
     examId: string;
   } | null>(null);
@@ -776,6 +780,90 @@ export const SchedulePage = () => {
     }
   };
 
+  const handleMoveExamToRoom = async () => {
+    if (!moveRoomDialog) {
+      return;
+    }
+    const exam = exams.find((item) => item.id === moveRoomDialog.examId);
+    if (!exam) {
+      setMoveRoomDialog(null);
+      return;
+    }
+    setError(null);
+    
+    // Aynı ders ve aynı slot'taki tüm exam'ları bul (tüm dersliklerdeki)
+    const relatedExams = exams.filter(
+      (e) => e.course.id === exam.course.id && e.slot.id === exam.slot.id
+    );
+    
+    // Yeni dersliği bul
+    const targetRoom = rooms.find((r) => r.id === moveRoomDialog.roomId);
+    if (!targetRoom) {
+      setError("Derslik bulunamadi");
+      setMoveRoomDialog(null);
+      return;
+    }
+    
+    const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
+    if (requiredRoomType && targetRoom.roomType !== requiredRoomType) {
+      setError("Bu ders icin gerekli derslik turu uygun degil");
+      setMoveRoomDialog(null);
+      return;
+    }
+    
+    // Toplam öğrenci sayısını hesapla
+    const totalStudents = relatedExams.reduce(
+      (sum, e) => sum + (e.allocatedCount ?? 0),
+      0
+    );
+    
+    // Tüm exam'ları sil
+    for (const existingExam of relatedExams) {
+      try {
+        await apiService.deleteExam(existingExam.id, "room");
+      } catch (err) {
+        console.error("Mevcut exam silinirken hata:", err);
+      }
+    }
+    
+    // Veritabanından güncel exam verilerini çek
+    const freshExamDataAfterDelete = await apiService.listExams();
+    setExams(freshExamDataAfterDelete);
+    
+    // Yeni dersliğe tüm öğrencileri yerleştir
+    const errors: string[] = [];
+    let sessionId: string | null = relatedExams[0]?.sessionId ?? null;
+    
+    try {
+      const response = await apiService.createExam({
+        courseId: exam.course.id,
+        slotId: exam.slot.id,
+        roomId: moveRoomDialog.roomId,
+        allocatedCount: totalStudents,
+        sessionId: sessionId ?? undefined,
+      });
+      if (response.warning) {
+        errors.push(response.warning);
+      }
+    } catch (err) {
+      const errorMessage = (err as Error).message;
+      errors.push(errorMessage);
+    }
+    
+    // Veritabanından güncel exam verilerini çek ve state'i güncelle
+    const freshExamData = await apiService.listExams();
+    setExams(freshExamData);
+    setMoveRoomDialog(null);
+    
+    if (errors.length > 0) {
+      const uniqueErrors = Array.from(new Set(errors));
+      if (uniqueErrors.some((e) => e.includes("Bu ders icin gerekli derslik turu uygun degil"))) {
+        setToast(uniqueErrors.find((e) => e.includes("Bu ders icin gerekli derslik turu uygun degil")) || "");
+      } else {
+        setError(uniqueErrors.slice(0, 3).join(" | "));
+      }
+    }
+  };
 
   useEffect(() => {
     const closeMenu = () => {
@@ -972,6 +1060,15 @@ export const SchedulePage = () => {
             <button
               type="button"
               onClick={() => {
+                setMoveRoomDialog({ examId: contextMenu.examId, roomId: "" });
+                setContextMenu(null);
+              }}
+            >
+              Başka Dersliğe Taşı
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setShowRoomsDialog({ examId: contextMenu.examId });
                 setContextMenu(null);
               }}
@@ -1157,6 +1254,69 @@ export const SchedulePage = () => {
                     type="button"
                     className="secondary"
                     onClick={() => setMoveDayDialog(null)}
+                  >
+                    Vazgeç
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {moveRoomDialog && (() => {
+          const exam = exams.find((item) => item.id === moveRoomDialog.examId);
+          if (!exam) {
+            return null;
+          }
+          
+          // Aynı slot'ta uygun derslikleri bul
+          const requiredRoomType = exam.course.examSetting?.requiredRoomType ?? null;
+          const availableRooms = rooms.filter((room) => {
+            if (requiredRoomType && room.roomType !== requiredRoomType) {
+              return false;
+            }
+            // Aynı slot'ta dolu mu kontrol et
+            const occupied = exams.some(
+              (item) => item.slot.id === exam.slot.id && item.room.id === room.id && item.course.id !== exam.course.id
+            );
+            if (occupied) {
+              return false;
+            }
+            return true;
+          });
+
+          return (
+            <div className="modal-backdrop">
+              <div className="modal card">
+                <h3>Derslik Seç</h3>
+                <p className="muted">
+                  Aynı gün ve saatte boş ve uygun derslikler listelenir.
+                </p>
+                <select
+                  value={moveRoomDialog.roomId}
+                  onChange={(event) =>
+                    setMoveRoomDialog({ ...moveRoomDialog, roomId: event.target.value })
+                  }
+                >
+                  <option value="">Derslik seçiniz</option>
+                  {availableRooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.name} ({room.capacity}) - {room.roomType}
+                    </option>
+                  ))}
+                </select>
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={!moveRoomDialog.roomId}
+                    onClick={handleMoveExamToRoom}
+                  >
+                    Taşı
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setMoveRoomDialog(null)}
                   >
                     Vazgeç
                   </button>
