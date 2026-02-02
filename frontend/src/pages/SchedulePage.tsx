@@ -330,6 +330,15 @@ export const SchedulePage = () => {
       return;
     }
 
+    // Toplam kapasiteyi kontrol et
+    const totalCapacity = selectedRooms.reduce((sum, r) => sum + r.capacity, 0);
+    if (remaining > totalCapacity) {
+      setError(`Seçilen dersliklerin toplam kapasitesi (${totalCapacity}) yetersiz. ${remaining} öğrenci yerleştirilemedi.`);
+      setAutoAllocateDialog(null);
+      setIsLoading(false);
+      return;
+    }
+
     // Her derslik için %90 kapasite hesapla
     const roomAllocations = selectedRooms.map((r) => ({
       room: r,
@@ -346,7 +355,8 @@ export const SchedulePage = () => {
 
       if (isLastRoom) {
         if (left <= 0) break;
-        // Son dersliğe de kapasite kontrolü yap - kapasitesini aşmamalı
+        // Son dersliğe kalan tüm öğrencileri yerleştir (toplam kapasite yeterli olduğu için)
+        // Backend'de kapasite kontrolü yapılacak
         const finalAllocation = Math.min(left, candidateRoom.capacity);
         if (finalAllocation > 0) {
           allocations.push({
@@ -368,12 +378,33 @@ export const SchedulePage = () => {
       }
     }
     
-    // Eğer hala öğrenci kaldıysa, seçilen dersliklerin toplam kapasitesi yetersiz demektir
+    // Eğer hala öğrenci kaldıysa, algoritma hatası var demektir
+    // Bu durumda önceki dersliklerden birine daha fazla öğrenci yerleştirmeyi dene
     if (left > 0) {
-      setError(`Seçilen dersliklerin toplam kapasitesi yetersiz. ${left} öğrenci yerleştirilemedi.`);
-      setAutoAllocateDialog(null);
-      setIsLoading(false);
-      return;
+      // Son derslikten önceki dersliklere kalan öğrencileri dağıt
+      for (let i = allocations.length - 2; i >= 0 && left > 0; i--) {
+        const allocation = allocations[i];
+        const room = selectedRooms.find((r) => r.id === allocation.roomId);
+        if (!room) continue;
+        
+        const currentAllocation = allocation.allocatedCount;
+        const maxPossible = room.capacity;
+        const canAdd = maxPossible - currentAllocation;
+        
+        if (canAdd > 0) {
+          const toAdd = Math.min(left, canAdd);
+          allocation.allocatedCount += toAdd;
+          left -= toAdd;
+        }
+      }
+      
+      // Eğer hala öğrenci kaldıysa, gerçekten kapasite yetersiz
+      if (left > 0) {
+        setError(`Seçilen dersliklerin toplam kapasitesi yetersiz. ${left} öğrenci yerleştirilemedi.`);
+        setAutoAllocateDialog(null);
+        setIsLoading(false);
+        return;
+      }
     }
 
     // Tüm yerleştirmeleri yap
@@ -397,7 +428,8 @@ export const SchedulePage = () => {
         }
       } catch (err) {
         const errorMessage = (err as Error).message;
-        errors.push(`Derslik ${allocation.roomId}: ${errorMessage}`);
+        const roomName = rooms.find((r) => r.id === allocation.roomId)?.name || allocation.roomId;
+        errors.push(`${roomName}: ${errorMessage}`);
         // Rollback: oluşturulan sınavları sil
         for (const examId of createdExamIds) {
           try {
