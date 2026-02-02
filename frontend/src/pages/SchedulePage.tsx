@@ -13,6 +13,7 @@ export const SchedulePage = () => {
   const [exams, setExams] = useState<Exam[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
   const [selectedTerm, setSelectedTerm] = useState<string>("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
@@ -231,6 +232,7 @@ export const SchedulePage = () => {
     }
 
     setError(null);
+    setIsLoading(true);
     
     const course = courses.find((item) => item.id === autoAllocateDialog.courseId);
     if (!course) {
@@ -395,6 +397,7 @@ export const SchedulePage = () => {
         const freshExamDataAfterError = await apiService.listExams();
         setExams(freshExamDataAfterError);
         setAutoAllocateDialog(null);
+        setIsLoading(false);
         setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
         return;
       }
@@ -404,6 +407,7 @@ export const SchedulePage = () => {
     const freshExamData = await apiService.listExams();
     setExams(freshExamData);
     setAutoAllocateDialog(null);
+    setIsLoading(false);
     
     if (errors.length > 0) {
       setError(errors.slice(0, 3).join(" | "));
@@ -446,13 +450,16 @@ export const SchedulePage = () => {
       return;
     }
     setError(null);
+    setIsLoading(true);
     try {
       await apiService.deleteExam(deleteDialog.examId, scope);
       // Veritabanından güncel exam verilerini çek ve state'i güncelle
       const freshExamData = await apiService.listExams();
       setExams(freshExamData);
       setDeleteDialog(null);
+      setIsLoading(false);
     } catch (err) {
+      setIsLoading(false);
       setError((err as Error).message);
     }
   };
@@ -512,6 +519,7 @@ export const SchedulePage = () => {
       return;
     }
     setError(null);
+    setIsLoading(true);
     
     // Aynı dersin tüm exam'larını bul (tüm dersliklerdeki ve tüm slot'lardaki)
     const courseExams = exams.filter((e) => e.course.id === exam.course.id);
@@ -626,6 +634,7 @@ export const SchedulePage = () => {
         const freshExamDataAfterError = await apiService.listExams();
         setExams(freshExamDataAfterError);
         setMoveSlotDialog(null);
+        setIsLoading(false);
         setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
         return;
       }
@@ -635,6 +644,7 @@ export const SchedulePage = () => {
     const freshExamData = await apiService.listExams();
     setExams(freshExamData);
     setMoveSlotDialog(null);
+    setIsLoading(false);
     
     if (errors.length > 0) {
       setError(errors.slice(0, 3).join(" | "));
@@ -651,6 +661,7 @@ export const SchedulePage = () => {
       return;
     }
     setError(null);
+    setIsLoading(true);
     
     // Aynı dersin tüm exam'larını bul (tüm dersliklerdeki ve tüm slot'lardaki)
     const courseExams = exams.filter((e) => e.course.id === exam.course.id);
@@ -765,6 +776,7 @@ export const SchedulePage = () => {
         const freshExamDataAfterError = await apiService.listExams();
         setExams(freshExamDataAfterError);
         setMoveDayDialog(null);
+        setIsLoading(false);
         setError(`Sınavlar oluşturulamadı. Hata: ${errors.slice(0, 3).join(" | ")}`);
         return;
       }
@@ -774,6 +786,7 @@ export const SchedulePage = () => {
     const freshExamData = await apiService.listExams();
     setExams(freshExamData);
     setMoveDayDialog(null);
+    setIsLoading(false);
     
     if (errors.length > 0) {
       setError(errors.slice(0, 3).join(" | "));
@@ -790,6 +803,7 @@ export const SchedulePage = () => {
       return;
     }
     setError(null);
+    setIsLoading(true);
     
     // Aynı ders ve aynı slot'taki tüm exam'ları bul (tüm dersliklerdeki)
     const relatedExams = exams.filter(
@@ -854,6 +868,7 @@ export const SchedulePage = () => {
     const freshExamData = await apiService.listExams();
     setExams(freshExamData);
     setMoveRoomDialog(null);
+    setIsLoading(false);
     
     if (errors.length > 0) {
       const uniqueErrors = Array.from(new Set(errors));
@@ -916,6 +931,14 @@ export const SchedulePage = () => {
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
     <div className="page">
+        {isLoading && (
+          <div className="loading-overlay">
+            <div className="loading-spinner">
+              <div className="loading-logo">İZU</div>
+              <div className="loading-text">İşlem yapılıyor...</div>
+            </div>
+          </div>
+        )}
         <h2>Sınav Programı</h2>
 
         {toast && <div className="toast">{toast}</div>}
