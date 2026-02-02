@@ -869,6 +869,7 @@ export const SchedulePage = () => {
   );
 
   return (
+    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
     <div className="page">
         <h2>Sınav Programı</h2>
 
