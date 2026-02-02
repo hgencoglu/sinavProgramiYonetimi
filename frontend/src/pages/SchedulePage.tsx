@@ -1370,3 +1370,4 @@ export const SchedulePage = () => {
     </div>
   );
 };
+
