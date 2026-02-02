@@ -805,9 +805,11 @@ export const SchedulePage = () => {
     setError(null);
     setIsLoading(true);
     
-    // Aynı ders ve aynı slot'taki tüm exam'ları bul (tüm dersliklerdeki)
+    // Sadece tıklanan exam'ın bulunduğu derslikteki exam'ları bul (aynı ders, aynı slot, aynı derslik)
     const relatedExams = exams.filter(
-      (e) => e.course.id === exam.course.id && e.slot.id === exam.slot.id
+      (e) => e.course.id === exam.course.id && 
+             e.slot.id === exam.slot.id && 
+             e.room.id === exam.room.id
     );
     
     // Yeni dersliği bul
@@ -815,6 +817,14 @@ export const SchedulePage = () => {
     if (!targetRoom) {
       setError("Derslik bulunamadi");
       setMoveRoomDialog(null);
+      setIsLoading(false);
+      return;
+    }
+    
+    // Eğer aynı dersliğe taşınıyorsa işlem yapma
+    if (targetRoom.id === exam.room.id) {
+      setMoveRoomDialog(null);
+      setIsLoading(false);
       return;
     }
     
@@ -822,16 +832,17 @@ export const SchedulePage = () => {
     if (requiredRoomType && targetRoom.roomType !== requiredRoomType) {
       setError("Bu ders icin gerekli derslik turu uygun degil");
       setMoveRoomDialog(null);
+      setIsLoading(false);
       return;
     }
     
-    // Toplam öğrenci sayısını hesapla
+    // Toplam öğrenci sayısını hesapla (sadece bu derslikteki kısımlar için)
     const totalStudents = relatedExams.reduce(
       (sum, e) => sum + (e.allocatedCount ?? 0),
       0
     );
     
-    // Tüm exam'ları sil
+    // Sadece bu derslikteki exam'ları sil
     for (const existingExam of relatedExams) {
       try {
         await apiService.deleteExam(existingExam.id, "room");
@@ -844,7 +855,7 @@ export const SchedulePage = () => {
     const freshExamDataAfterDelete = await apiService.listExams();
     setExams(freshExamDataAfterDelete);
     
-    // Yeni dersliğe tüm öğrencileri yerleştir
+    // Yeni dersliğe sadece bu derslikteki öğrencileri yerleştir
     const errors: string[] = [];
     let sessionId: string | null = relatedExams[0]?.sessionId ?? null;
     
