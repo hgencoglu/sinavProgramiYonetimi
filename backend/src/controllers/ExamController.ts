@@ -56,13 +56,12 @@ export class ExamController {
         });
         return;
       }
-      // CAPACITY_EXCEEDED kontrolü kaldırıldı
-      // if (errorMessage === "CAPACITY_EXCEEDED") {
-      //   res.status(400).json({
-      //     message: "Derslik kapasitesi dersi alan ogrenci sayisindan kucuk",
-      //   });
-      //   return;
-      // }
+      if (errorMessage === "CAPACITY_EXCEEDED") {
+        res.status(400).json({
+          message: "Derslik kapasitesi dersi alan ogrenci sayisindan kucuk",
+        });
+        return;
+      }
       if (errorMessage === "COURSE_SLOT_CONFLICT") {
         res.status(400).json({
           message: "Ders farkli bir zaman dilimine atanmis",
@@ -136,13 +135,12 @@ export class ExamController {
         });
         return;
       }
-      // CAPACITY_EXCEEDED kontrolü kaldırıldı
-      // if (errorMessage === "CAPACITY_EXCEEDED") {
-      //   res.status(400).json({
-      //     message: "Derslik kapasitesi dersi alan ogrenci sayisindan kucuk",
-      //   });
-      //   return;
-      // }
+      if (errorMessage === "CAPACITY_EXCEEDED") {
+        res.status(400).json({
+          message: "Derslik kapasitesi dersi alan ogrenci sayisindan kucuk",
+        });
+        return;
+      }
       if (errorMessage === "COURSE_SLOT_CONFLICT") {
         res.status(400).json({
           message: "Ders farkli bir zaman dilimine atanmis",

@@ -193,7 +193,10 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("ROOM_TYPE_MISMATCH");
     }
 
-    // Kapasite kontrolü kaldırıldı - otomatik yerleştirmede öğrenciler birden fazla dersliğe bölünebilir
+    // Kapasite kontrolü: Bir dersliğe, o dersliğin kapasitesinden fazla öğrenci yerleştirilemez
+    if (allocatedCount > room.capacity) {
+      throw new Error("CAPACITY_EXCEEDED");
+    }
 
     if (studentCount > 0) {
       const totalAllocated = await this.getAllocatedTotal(
@@ -368,7 +371,10 @@ export class TypeormExamRepository implements IExamRepository {
       throw new Error("ROOM_TYPE_MISMATCH");
     }
 
-    // Kapasite kontrolü kaldırıldı - otomatik yerleştirmede öğrenciler birden fazla dersliğe bölünebilir
+    // Kapasite kontrolü: Bir dersliğe, o dersliğin kapasitesinden fazla öğrenci yerleştirilemez
+    if (allocatedCount > room.capacity) {
+      throw new Error("CAPACITY_EXCEEDED");
+    }
 
     if (studentCount > 0) {
       const totalAllocated = await this.getAllocatedTotal(
