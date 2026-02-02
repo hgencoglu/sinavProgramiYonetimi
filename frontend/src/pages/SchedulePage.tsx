@@ -814,50 +814,7 @@ export const SchedulePage = () => {
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over) {
-      return;
-    }
-
-    const overId = String(over.id);
-    const activeId = String(active.id);
-
-    // cell:slotId:roomId formatını parse et
-    if (!overId.startsWith("cell:")) {
-      return;
-    }
-
-    const parts = overId.split(":");
-    if (parts.length !== 3) {
-      return;
-    }
-
-    const [, slotId, roomId] = parts;
-    if (!slotId || !roomId) {
-      return;
-    }
-
-    const data = active.data.current as { type: string; examId?: string };
-    if (data.type === "exam" && data.examId) {
-      // Hiçbir kontrol yapmadan sadece slotId ve roomId'yi güncelle
-      try {
-        const exam = exams.find((item) => item.id === data.examId);
-        if (!exam) {
-          return;
-        }
-        await apiService.updateExam(data.examId, {
-          courseId: exam.course.id,
-          slotId,
-          roomId,
-          allocatedCount: exam.allocatedCount,
-        });
-        // Veritabanından güncel exam verilerini çek ve state'i güncelle
-        const freshExamData = await apiService.listExams();
-        setExams(freshExamData);
-      } catch (err) {
-        // Hata yok say
-      }
-    }
+    // Bırakma işlemi yapılmıyor - sadece sürükleme aktif
   };
 
   const sensors = useSensors(
