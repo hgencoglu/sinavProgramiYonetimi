@@ -28,6 +28,7 @@ export interface Room {
   id: string;
   name: string;
   capacity: number;
+  examCapacity: number;
   location?: string | null;
   roomType: string;
 }

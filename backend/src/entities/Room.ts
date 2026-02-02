@@ -12,6 +12,9 @@ export class Room {
   @Column({ type: "int" })
   capacity!: number;
 
+  @Column({ type: "int", name: "exam_capacity" })
+  examCapacity!: number;
+
   @Column({ type: "varchar", length: 150, nullable: true })
   location?: string;
 

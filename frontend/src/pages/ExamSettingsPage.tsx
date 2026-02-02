@@ -161,22 +161,6 @@ export const ExamSettingsPage = () => {
             />
           </label>
           <label>
-            Derslik Türü
-            <select
-              value={form.requiredRoomType}
-              onChange={(event) =>
-                setForm({ ...form, requiredRoomType: event.target.value })
-              }
-            >
-              <option value="">Herhangi</option>
-              {roomTypes.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
             Öğrenci Sayısı
             <input
               type="number"
@@ -187,6 +171,29 @@ export const ExamSettingsPage = () => {
               }
             />
           </label>
+        </div>
+        <div className="checkbox-row">
+          <div className="checkbox-title">Derslik Türü</div>
+          <div className="checkbox-list inline-list">
+            <label className="checkbox-item">
+              <input
+                type="checkbox"
+                checked={form.requiredRoomType === ""}
+                onChange={() => setForm({ ...form, requiredRoomType: "" })}
+              />
+              <span>Herhangi</span>
+            </label>
+            {roomTypes.map((type) => (
+              <label key={type} className="checkbox-item">
+                <input
+                  type="checkbox"
+                  checked={form.requiredRoomType === type}
+                  onChange={() => setForm({ ...form, requiredRoomType: type })}
+                />
+                <span>{type}</span>
+              </label>
+            ))}
+          </div>
         </div>
         {selectedCourse && (
           <p className="muted">

@@ -3,6 +3,7 @@ import { Room } from "../../entities/Room";
 export interface RoomInput {
   name: string;
   capacity: number;
+  examCapacity?: number | null;
   location?: string | null;
   roomType?: string | null;
 }

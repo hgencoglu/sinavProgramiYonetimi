@@ -131,6 +131,7 @@ export class ApiService {
   createRoom(input: {
     name: string;
     capacity: number;
+    examCapacity?: number;
     location?: string | null;
     roomType?: string | null;
   }) {
@@ -145,6 +146,7 @@ export class ApiService {
     input: {
       name: string;
       capacity: number;
+      examCapacity?: number;
       location?: string | null;
       roomType?: string | null;
     }

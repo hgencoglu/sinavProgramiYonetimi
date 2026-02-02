@@ -20,9 +20,10 @@ export class RoomController {
   });
 
   create = asyncHandler(async (req: Request, res: Response) => {
-    const { name, capacity, location, roomType } = req.body as {
+    const { name, capacity, examCapacity, location, roomType } = req.body as {
       name?: string;
       capacity?: number;
+      examCapacity?: number;
       location?: string;
       roomType?: string;
     };
@@ -35,6 +36,7 @@ export class RoomController {
     const created = await this.service.create({
       name,
       capacity,
+      examCapacity: typeof examCapacity === "number" ? examCapacity : null,
       location,
       roomType,
     });
@@ -42,9 +44,10 @@ export class RoomController {
   });
 
   update = asyncHandler(async (req: Request, res: Response) => {
-    const { name, capacity, location, roomType } = req.body as {
+    const { name, capacity, examCapacity, location, roomType } = req.body as {
       name?: string;
       capacity?: number;
+      examCapacity?: number;
       location?: string;
       roomType?: string;
     };
@@ -57,6 +60,7 @@ export class RoomController {
     const updated = await this.service.update(req.params.id, {
       name,
       capacity,
+      examCapacity: typeof examCapacity === "number" ? examCapacity : null,
       location,
       roomType,
     });

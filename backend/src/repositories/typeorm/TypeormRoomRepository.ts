@@ -17,6 +17,7 @@ export class TypeormRoomRepository implements IRoomRepository {
     const entity = this.repository.create({
       name: input.name,
       capacity: input.capacity,
+      examCapacity: input.examCapacity ?? Math.floor(input.capacity * 0.9),
       location: input.location ?? null,
       roomType: input.roomType ?? "Derslik",
     });
@@ -28,6 +29,7 @@ export class TypeormRoomRepository implements IRoomRepository {
       id,
       name: input.name,
       capacity: input.capacity,
+      examCapacity: input.examCapacity ?? Math.floor(input.capacity * 0.9),
       location: input.location ?? null,
       roomType: input.roomType ?? "Derslik",
     });

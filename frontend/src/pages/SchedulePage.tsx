@@ -330,19 +330,19 @@ export const SchedulePage = () => {
       return;
     }
 
-    // Toplam kapasiteyi kontrol et
-    const totalCapacity = selectedRooms.reduce((sum, r) => sum + r.capacity, 0);
-    if (remaining > totalCapacity) {
-      setError(`Seçilen dersliklerin toplam kapasitesi (${totalCapacity}) yetersiz. ${remaining} öğrenci yerleştirilemedi.`);
+    // Toplam exam kapasitesini kontrol et
+    const totalExamCapacity = selectedRooms.reduce((sum, r) => sum + r.examCapacity, 0);
+    if (remaining > totalExamCapacity) {
+      setError(`Seçilen dersliklerin toplam sınav kapasitesi (${totalExamCapacity}) yetersiz. ${remaining} öğrenci yerleştirilemedi.`);
       setAutoAllocateDialog(null);
       setIsLoading(false);
       return;
     }
 
-    // Her derslik için %90 kapasite hesapla
+    // Her derslik için examCapacity kullan
     const roomAllocations = selectedRooms.map((r) => ({
       room: r,
-      maxAllocation: Math.floor(r.capacity * 0.9),
+      maxAllocation: r.examCapacity,
     }));
 
     // Öğrencileri otomatik olarak dağıt
@@ -355,9 +355,9 @@ export const SchedulePage = () => {
 
       if (isLastRoom) {
         if (left <= 0) break;
-        // Son dersliğe kalan tüm öğrencileri yerleştir (toplam kapasite yeterli olduğu için)
+        // Son dersliğe kalan tüm öğrencileri yerleştir (toplam exam kapasitesi yeterli olduğu için)
         // Backend'de kapasite kontrolü yapılacak
-        const finalAllocation = Math.min(left, candidateRoom.capacity);
+        const finalAllocation = Math.min(left, candidateRoom.examCapacity);
         if (finalAllocation > 0) {
           allocations.push({
             roomId: candidateRoom.id,
@@ -388,7 +388,7 @@ export const SchedulePage = () => {
         if (!room) continue;
         
         const currentAllocation = allocation.allocatedCount;
-        const maxPossible = room.capacity;
+        const maxPossible = room.examCapacity;
         const canAdd = maxPossible - currentAllocation;
         
         if (canAdd > 0) {
@@ -1557,7 +1557,6 @@ export const SchedulePage = () => {
                       .sort((a, b) => a.capacity - b.capacity)
                       .map((room) => {
                         const isSelected = autoAllocateDialog.selectedRoomIds.includes(room.id);
-                        const maxAllocation = Math.floor(room.capacity * 0.9);
                         return (
                           <label
                             key={room.id}
@@ -1583,7 +1582,7 @@ export const SchedulePage = () => {
                                 {room.name} ({room.roomType})
                               </div>
                               <div style={{ fontSize: "14px", color: "#64748b", marginTop: "4px" }}>
-                                Kapasite: {room.capacity} | Maksimum yerleştirme: {maxAllocation} öğrenci
+                                Kapasite: {room.capacity} | Sınav Kapasitesi: {room.examCapacity} öğrenci
                               </div>
                             </div>
                           </label>
