@@ -292,7 +292,14 @@ button.danger {
 
 .schedule-layout {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: auto 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.schedule-sidebars {
+  display: grid;
+  grid-template-columns: 280px 280px;
   gap: 20px;
   align-items: start;
 }
