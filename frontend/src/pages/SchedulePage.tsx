@@ -1648,60 +1648,62 @@ export const SchedulePage = () => {
                     Uygun derslik bulunamadı.
                   </p>
                 ) : (
-                  <div style={{ margin: "16px 0", maxHeight: "400px", overflowY: "auto" }}>
-                    {availableRooms
-                      .sort((a, b) => a.capacity - b.capacity)
-                      .map((room) => {
-                        const isSelected = autoAllocateDialog.selectedRoomIds.includes(room.id);
-                        return (
-                          <label
-                            key={room.id}
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              padding: "12px",
-                              marginBottom: "8px",
-                              border: isSelected ? "2px solid #3b82f6" : "1px solid #e2e8f0",
-                              borderRadius: "8px",
-                              cursor: "pointer",
-                              backgroundColor: isSelected ? "#eff6ff" : "#fff",
-                            }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => toggleRoomSelection(room.id)}
-                              style={{ marginRight: "12px", width: "18px", height: "18px" }}
-                            />
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: "600" }}>
-                                {room.name} ({room.roomType})
+                  <>
+                    <div style={{ marginTop: "8px", color: "#64748b", fontSize: "14px" }}>
+                      {autoAllocateDialog.selectedRoomIds.length > 0
+                        ? (() => {
+                            const selectedRoomsList = rooms.filter((r) =>
+                              autoAllocateDialog.selectedRoomIds.includes(r.id)
+                            );
+                            const totalCapacity = selectedRoomsList.reduce(
+                              (sum, r) => sum + (r.examCapacity ?? r.capacity),
+                              0
+                            );
+                            return `Seçilen sınıfların toplam kapasitesi: ${totalCapacity}`;
+                          })()
+                        : "Seçilen sınıfların toplam kapasitesi: 0"}
+                    </div>
+                    <div style={{ margin: "16px 0", maxHeight: "400px", overflowY: "auto" }}>
+                      {availableRooms
+                        .sort((a, b) => a.capacity - b.capacity)
+                        .map((room) => {
+                          const isSelected = autoAllocateDialog.selectedRoomIds.includes(room.id);
+                          return (
+                            <label
+                              key={room.id}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                padding: "12px",
+                                marginBottom: "8px",
+                                border: isSelected ? "2px solid #3b82f6" : "1px solid #e2e8f0",
+                                borderRadius: "8px",
+                                cursor: "pointer",
+                                backgroundColor: isSelected ? "#eff6ff" : "#fff",
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleRoomSelection(room.id)}
+                                style={{ marginRight: "12px", width: "18px", height: "18px" }}
+                              />
+                              <div style={{ flex: 1 }}>
+                                <div style={{ fontWeight: "600" }}>
+                                  {room.name} ({room.roomType})
+                                </div>
+                                <div style={{ fontSize: "14px", color: "#64748b", marginTop: "4px" }}>
+                                  Kapasite: {room.capacity} | Sınav Kapasitesi: {room.examCapacity} öğrenci
+                                </div>
                               </div>
-                              <div style={{ fontSize: "14px", color: "#64748b", marginTop: "4px" }}>
-                                Kapasite: {room.capacity} | Sınav Kapasitesi: {room.examCapacity} öğrenci
-                              </div>
-                            </div>
-                          </label>
-                        );
-                      })}
-                  </div>
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </>
                 )}
 
                 <div className="actions" style={{ flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
-                  <span style={{ marginRight: "auto", color: "#64748b", fontSize: "14px" }}>
-                    {autoAllocateDialog.selectedRoomIds.length > 0
-                      ? (() => {
-                          const selectedRoomsList = rooms.filter((r) =>
-                            autoAllocateDialog.selectedRoomIds.includes(r.id)
-                          );
-                          const totalCapacity = selectedRoomsList.reduce(
-                            (sum, r) => sum + (r.examCapacity ?? r.capacity),
-                            0
-                          );
-                          return `Seçilen sınıfların toplam kapasitesi: ${totalCapacity}`;
-                        })()
-                      : null}
-                  </span>
                   <button
                     type="button"
                     className="secondary"

@@ -31,29 +31,15 @@ export const LoginPage = () => {
       <form className="card login-card" onSubmit={handleSubmit}>
         <h2>{authMode === "ldap" ? "Kullanıcı Girişi" : "Yönetici Girişi"}</h2>
         <label>
-          Giriş Tipi
-          <div className="auth-mode-selector">
-            <label className="radio-label">
-              <input
-                type="radio"
-                name="authMode"
-                value="ldap"
-                checked={authMode === "ldap"}
-                onChange={(e) => setAuthMode(e.target.value as "ldap" | "local")}
-              />
-              <span>Kullanıcı Girişi (LDAP)</span>
-            </label>
-            <label className="radio-label">
-              <input
-                type="radio"
-                name="authMode"
-                value="local"
-                checked={authMode === "local"}
-                onChange={(e) => setAuthMode(e.target.value as "ldap" | "local")}
-              />
-              <span>Yönetici Girişi</span>
-            </label>
-          </div>
+          Giriş Türü
+          <select
+            value={authMode}
+            onChange={(e) => setAuthMode(e.target.value as "ldap" | "local")}
+            style={{ marginTop: 8 }}
+          >
+            <option value="ldap">Kullanıcı Girişi (LDAP)</option>
+            <option value="local">Yönetici Girişi</option>
+          </select>
         </label>
         <label>
           {authMode === "ldap" ? "Kullanıcı Adı / E-posta" : "Kullanıcı Adı"}
