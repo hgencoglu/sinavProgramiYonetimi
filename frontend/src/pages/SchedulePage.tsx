@@ -1248,7 +1248,7 @@ export const SchedulePage = () => {
                 handleAutoAllocate(courseContextMenu.courseId);
               }}
             >
-              Otomatik Yerleştir
+              Dersi sınava hazırla
             </button>
           </div>
         )}
@@ -1687,7 +1687,21 @@ export const SchedulePage = () => {
                   </div>
                 )}
 
-                <div className="actions">
+                <div className="actions" style={{ flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
+                  <span style={{ marginRight: "auto", color: "#64748b", fontSize: "14px" }}>
+                    {autoAllocateDialog.selectedRoomIds.length > 0
+                      ? (() => {
+                          const selectedRoomsList = rooms.filter((r) =>
+                            autoAllocateDialog.selectedRoomIds.includes(r.id)
+                          );
+                          const totalCapacity = selectedRoomsList.reduce(
+                            (sum, r) => sum + (r.examCapacity ?? r.capacity),
+                            0
+                          );
+                          return `Seçilen sınıfların toplam kapasitesi: ${totalCapacity}`;
+                        })()
+                      : null}
+                  </span>
                   <button
                     type="button"
                     className="secondary"
