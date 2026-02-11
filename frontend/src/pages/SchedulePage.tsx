@@ -392,13 +392,51 @@ export const SchedulePage = () => {
     if (!deleteDialog) {
       return;
     }
+    
+    const exam = exams.find((item) => item.id === deleteDialog.examId);
+    if (!exam) {
+      setDeleteDialog(null);
+      return;
+    }
+    
     setError(null);
     setIsLoading(true);
+    
     try {
+      // Silmeden önce exam bilgilerini al
+      let examsToDelete: Exam[] = [];
+      
+      if (scope === "room") {
+        // Sadece bu derslikteki exam'ları bul (aynı ders, aynı slot, aynı derslik)
+        examsToDelete = exams.filter(
+          (e) => e.course.id === exam.course.id && 
+                 e.slot.id === exam.slot.id && 
+                 e.room.id === exam.room.id
+        );
+      } else {
+        // Tüm dersliklerdeki exam'ları bul (aynı ders, aynı slot)
+        examsToDelete = exams.filter(
+          (e) => e.course.id === exam.course.id && 
+                 e.slot.id === exam.slot.id
+        );
+      }
+      
+      // Exam'ları sil
       await apiService.deleteExam(deleteDialog.examId, scope);
-      // Veritabanından güncel exam verilerini çek ve state'i güncelle
+      
+      // Veritabanından güncel exam verilerini çek
       const freshExamData = await apiService.listExams();
       setExams(freshExamData);
+      
+      // Silinen exam'ları hazır dersler alanına ekle
+      const newPreparedExams: PreparedExam[] = examsToDelete.map((deletedExam) => ({
+        id: `prepared-${Date.now()}-${Math.random()}-${deletedExam.id}`,
+        course: deletedExam.course,
+        room: deletedExam.room,
+        allocatedCount: deletedExam.allocatedCount,
+      }));
+      
+      setPreparedExams((prev) => [...prev, ...newPreparedExams]);
       setDeleteDialog(null);
       setIsLoading(false);
     } catch (err) {
