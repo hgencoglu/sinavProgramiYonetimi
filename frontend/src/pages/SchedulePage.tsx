@@ -37,6 +37,12 @@ export const SchedulePage = () => {
     x: number;
     y: number;
   } | null>(null);
+  const [preparedExamContextMenu, setPreparedExamContextMenu] = useState<{
+    preparedExamId: string;
+    courseId: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ examId: string } | null>(null);
   const [moveSlotDialog, setMoveSlotDialog] = useState<{
     examId: string;
@@ -381,6 +387,33 @@ export const SchedulePage = () => {
       x: event.clientX,
       y: event.clientY,
       });
+  };
+
+  const handlePreparedExamContextMenu = (
+    event: React.MouseEvent<HTMLDivElement>,
+    preparedExamId: string,
+    courseId: string
+  ) => {
+    event.preventDefault();
+    setPreparedExamContextMenu({
+      preparedExamId,
+      courseId,
+      x: event.clientX,
+      y: event.clientY,
+    });
+  };
+
+  const handleRemovePreparedExam = () => {
+    if (!preparedExamContextMenu) {
+      return;
+    }
+    
+    // O derse ait tüm hazır ders parçalarını kaldır
+    setPreparedExams((prev) => 
+      prev.filter((pe) => pe.course.id !== preparedExamContextMenu.courseId)
+    );
+    
+    setPreparedExamContextMenu(null);
   };
 
 
@@ -876,6 +909,7 @@ export const SchedulePage = () => {
     const closeMenu = () => {
       setContextMenu(null);
       setCourseContextMenu(null);
+      setPreparedExamContextMenu(null);
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -1101,6 +1135,7 @@ export const SchedulePage = () => {
                       label={`${preparedExam.course.departmentShortCode}-${preparedExam.course.courseCode} - ${preparedExam.course.name} | ${instructorName} | ${preparedExam.room.name}${extra}`}
                       data={{ type: "preparedExam", preparedExamId: preparedExam.id }}
                       className="prepared-exam-card"
+                      onContextMenu={(e) => handlePreparedExamContextMenu(e, preparedExam.id, preparedExam.course.id)}
                     />
                   </div>
                 );
@@ -1214,6 +1249,22 @@ export const SchedulePage = () => {
               }}
             >
               Otomatik Yerleştir
+            </button>
+          </div>
+        )}
+
+        {preparedExamContextMenu && (
+          <div
+            className="context-menu"
+            style={{ top: preparedExamContextMenu.y, left: preparedExamContextMenu.x }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                handleRemovePreparedExam();
+              }}
+            >
+              Kaldır
             </button>
           </div>
         )}
